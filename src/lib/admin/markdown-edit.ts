@@ -140,6 +140,10 @@ export function continueListEdit(value: string, caret: number): Edit | null {
   return { start: caret, end: caret, text, selStart: caret + text.length, selEnd: caret + text.length };
 }
 
+/** Stands in for an image while it uploads. Numbered: every pasted screenshot is called image.png. */
+export const uploadMarker = (fileName: string, n: number) => `![Uploading ${fileName} (${n})…]()`;
+export const UPLOAD_MARKER = /!\[Uploading .* \(\d+\)…\]\(\)/;
+
 /** Words of prose, leaving out code fences' backticks, image addresses and Markdown symbols. */
 export function countWords(markdown: string): number {
   const text = markdown

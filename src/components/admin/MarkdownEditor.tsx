@@ -31,6 +31,7 @@ import {
   countWords,
   linePrefixEdit,
   linkEdit,
+  uploadMarker,
   wrapEdit,
   type Edit,
 } from '@/lib/admin/markdown-edit';
@@ -119,6 +120,7 @@ export function MarkdownEditor({
   const latest = useRef(value);
   const request = useRef(0);
   const firstPreview = useRef(true);
+  const uploads = useRef(0);
 
   const [html, setHtml] = useState('');
   const [rendered, setRendered] = useState(false);
@@ -270,7 +272,7 @@ export function MarkdownEditor({
       setUploadError(null);
       for (const file of images) {
         // Drop a marker where the image will go, then swap it for the real Markdown.
-        const marker = `![Uploading ${file.name}…]()`;
+        const marker = uploadMarker(file.name, ++uploads.current);
         const el = textarea.current;
         const start = el?.selectionStart ?? latest.current.length;
         const end = el?.selectionEnd ?? latest.current.length;
@@ -285,7 +287,7 @@ export function MarkdownEditor({
             .replace(/[-_]+/g, ' ')
             .replace(/[[\]\\]/g, '')
             .trim();
-          const next = latest.current.replace(marker, `![${alt}](${url})`);
+          const next = latest.current.replace(marker, () => `![${alt}](${url})`);
           latest.current = next;
           onChange(next);
         } catch (err) {

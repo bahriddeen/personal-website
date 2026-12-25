@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UPLOAD_MARKER } from '@/lib/admin/markdown-edit';
 import { POST_STATUSES, PROJECT_KINDS, PROJECT_STAGES, TALK_TYPES } from '@/lib/db/schema';
 import { isValidSlug } from '@/lib/format';
 import { DURATIONS, MESSAGE_MAX, MESSAGE_MIN, SLOT_CHOICES, isTimeZone } from '@/lib/booking';
@@ -48,6 +49,13 @@ const telegramLink = z
   )
   .transform((v) => (TELEGRAM_USERNAME.test(v) ? `https://t.me/${v.replace(/^@/, '')}` : v));
 
+/** Text from the Markdown editor, once its images have arrived. */
+const markdown = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((v) => !UPLOAD_MARKER.test(v), 'an image is still uploading. Save again when it is done, or delete its “Uploading…” line.');
+
 export const postSchema = z.object({
   title: z.string().trim().min(1, 'is required').max(200),
   slug: z
@@ -55,7 +63,7 @@ export const postSchema = z.object({
     .trim()
     .refine(isValidSlug, 'use lowercase letters, numbers and single hyphens (max 80 characters)'),
   description: z.string().trim().max(500),
-  contentMd: z.string().max(300_000),
+  contentMd: markdown(300_000),
   coverUrl: optionalImage,
   tags: z
     .array(z.string().trim().min(1).max(40))
@@ -99,7 +107,7 @@ export const projectOrderSchema = z.object({
   ids: z.array(z.number().int().positive()).max(200),
 });
 
-export const aboutSchema = z.object({ contentMd: z.string().max(100_000) });
+export const aboutSchema = z.object({ contentMd: markdown(100_000) });
 
 export const previewSchema = z.object({ markdown: z.string().max(300_000) });
 
@@ -192,7 +200,7 @@ export const bookingRequestSchema = z.object({
 export const campaignSchema = z.object({
   subject: z.string().trim().max(200),
   preheader: z.string().trim().max(200),
-  bodyMd: z.string().max(100_000),
+  bodyMd: markdown(100_000),
 });
 
 export const campaignSendSchema = z.discriminatedUnion('to', [

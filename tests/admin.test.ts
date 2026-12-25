@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { afterSave } from '@/lib/admin/client';
+import { uploadMarker } from '@/lib/admin/markdown-edit';
 import { toPostInput } from '@/lib/admin/posts';
 import { isUniqueViolation } from '@/lib/admin/server';
 import { isCalendarDay, postSchema, talkSchema } from '@/lib/admin/validation';
@@ -110,6 +111,13 @@ describe('post input', () => {
     expect(postSchema.safeParse({ ...base, slug: 'Hello World' }).success).toBe(false);
     expect(postSchema.safeParse({ ...base, slug: 'a--b' }).success).toBe(false);
     expect(postSchema.safeParse({ ...base, publishedAt: 'not a date' }).success).toBe(false);
+  });
+
+  it('refuses text with an image that is still uploading, and tells two pasted images apart', () => {
+    const [first, second] = [uploadMarker('image.png', 1), uploadMarker('image.png', 2)];
+    expect(first).not.toBe(second);
+    expect(postSchema.safeParse({ ...base, contentMd: `Hi\n${second}\n` }).success).toBe(false);
+    expect(postSchema.safeParse({ ...base, contentMd: 'Hi\n![Uploading photos](/uploads/a.png)\n' }).success).toBe(true);
   });
 });
 
