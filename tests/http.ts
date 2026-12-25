@@ -6,12 +6,13 @@ type Call = {
   query?: Record<string, string>;
   headers?: Record<string, string>;
   ip?: string;
+  onRevalidate?: (path: string) => void;
 };
 
 /** Runs an API route in-process, as a same-origin browser request unless told otherwise. */
 export async function callRoute(
   handler: NextApiHandler,
-  { method = 'POST', body, query = {}, headers = {}, ip = '203.0.113.1' }: Call,
+  { method = 'POST', body, query = {}, headers = {}, ip = '203.0.113.1', onRevalidate = () => {} }: Call,
 ) {
   const answer = { status: 200, body: undefined as unknown, headers: {} as Record<string, string> };
   const req = {
@@ -33,6 +34,7 @@ export async function callRoute(
       answer.body = value;
       return res;
     },
+    revalidate: async (path: string) => onRevalidate(path),
   } as unknown as NextApiResponse;
   await handler(req, res);
   return answer;

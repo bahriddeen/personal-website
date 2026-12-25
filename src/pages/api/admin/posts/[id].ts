@@ -1,4 +1,4 @@
-import { toPostInput } from '@/lib/admin/posts';
+import { pagesToRefresh, toPostInput } from '@/lib/admin/posts';
 import { isUniqueViolation, parseBody, revalidate, routeId, withAdmin } from '@/lib/admin/server';
 import { postSchema } from '@/lib/admin/validation';
 import { deletePost, getPostById, isSlugTaken, updatePost } from '@/lib/db/queries';
@@ -25,7 +25,7 @@ export default withAdmin({
     }
     if (!post) return res.status(404).json({ error: 'This post no longer exists.' });
     // The old URL is regenerated too, so it turns into a redirect (or a 404 for a draft).
-    await revalidate(res, ['/', '/blogs', `/blogs/${post.slug}`, `/blogs/${before.slug}`]);
+    await revalidate(res, pagesToRefresh(before, post));
     return res.status(200).json({ post });
   },
 
@@ -36,9 +36,7 @@ export default withAdmin({
     if (!deleted) return res.status(404).json({ error: 'This post no longer exists.' });
     // Earlier addresses of this post are cached as redirects; refresh them as well.
     await revalidate(res, [
-      '/',
-      '/blogs',
-      `/blogs/${deleted.post.slug}`,
+      ...pagesToRefresh(deleted.post),
       ...deleted.redirectedFrom.map((slug) => `/blogs/${slug}`),
     ]);
     return res.status(200).json({ ok: true });

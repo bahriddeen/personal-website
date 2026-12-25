@@ -4,7 +4,11 @@ import { createCampaign, deleteCampaign, getCampaign, sendCampaign, updateCampai
 import { getDb } from '@/lib/db/client';
 import { campaigns, newsletterIssues, posts, subscribers } from '@/lib/db/schema';
 import { listIssuePage, sendPostToSubscribers } from '@/lib/newsletter';
+import newsletterRoute from '@/pages/api/admin/newsletter';
 import { freshDatabase } from './db';
+import { callRoute } from './http';
+
+vi.mock('next-auth/next', () => ({ getServerSession: async () => ({ admin: true }) }));
 
 const up = await freshDatabase('newsletter_send');
 
@@ -148,6 +152,18 @@ describe.skipIf(!up)('sending to every subscriber', () => {
     await getDb().update(campaigns).set({ status: 'sending', updatedAt: minutesAgo(16) }).where(eq(campaigns.id, id));
     expect((await getCampaign(id))?.status).toBe('draft');
     expect(await deleteCampaign(id)).toEqual({ ok: true });
+  });
+
+  it('refreshes the page of a post before mailing links to it', async () => {
+    await addSubscribers(1);
+    const refreshed: string[] = [];
+    const res = await callRoute(newsletterRoute, {
+      body: { postId: await addPost() },
+      onRevalidate: (path) => refreshed.push(`${path}, ${delivered.length} mailed`),
+    });
+    expect(res.status).toBe(200);
+    expect(refreshed).toContain('/blogs/hello, 0 mailed');
+    expect(delivered).toHaveLength(1);
   });
 
   it('skips people who unsubscribed while a send was stopped', async () => {

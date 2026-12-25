@@ -1,6 +1,6 @@
 import { isUniqueViolation, parseBody, revalidate, withAdmin } from '@/lib/admin/server';
 import { postSchema } from '@/lib/admin/validation';
-import { toPostInput } from '@/lib/admin/posts';
+import { pagesToRefresh, toPostInput } from '@/lib/admin/posts';
 import { parseListQuery } from '@/lib/admin/paging';
 import { createPost, isSlugTaken, listPostPage, POST_FILTERS } from '@/lib/db/queries';
 
@@ -22,7 +22,7 @@ export default withAdmin({
       if (isUniqueViolation(err)) return res.status(409).json(taken);
       throw err;
     }
-    await revalidate(res, ['/', '/blogs', `/blogs/${post.slug}`]);
+    await revalidate(res, pagesToRefresh(post));
     return res.status(201).json({ post });
   },
 });
