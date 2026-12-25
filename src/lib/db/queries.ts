@@ -217,10 +217,16 @@ export async function createPost(input: PostInput): Promise<Post> {
   });
 }
 
-export async function updatePost(id: number, input: PostInput): Promise<Post | null> {
+/** `basedOn` is the updatedAt of the version that was edited; 'stale' means a newer one exists. */
+export async function updatePost(id: number, input: PostInput, basedOn?: string): Promise<Post | null | 'stale'> {
   return getDb().transaction(async (tx) => {
-    const [existing] = await tx.select({ slug: posts.slug }).from(posts).where(eq(posts.id, id)).for('update');
+    const [existing] = await tx
+      .select({ slug: posts.slug, updatedAt: posts.updatedAt })
+      .from(posts)
+      .where(eq(posts.id, id))
+      .for('update');
     if (!existing) return null;
+    if (basedOn && existing.updatedAt.toISOString() !== basedOn) return 'stale';
     const [row] = await tx
       .update(posts)
       .set({ ...input, updatedAt: new Date() })

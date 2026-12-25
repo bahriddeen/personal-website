@@ -176,7 +176,7 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
     };
     try {
       const { post: saved } = post
-        ? await adminFetch<{ post: Post }>(`/api/admin/posts/${post.id}`, 'PUT', payload)
+        ? await adminFetch<{ post: Post }>(`/api/admin/posts/${post.id}`, 'PUT', { ...payload, basedOn: post.updatedAt })
         : await adminFetch<{ post: Post }>('/api/admin/posts', 'POST', payload);
 
       const nextForm = formFrom(saved);

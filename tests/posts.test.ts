@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pagesToRefresh } from '@/lib/admin/posts';
 import { getDb } from '@/lib/db/client';
-import { createPost, getRedirect, updatePost, type PostInput } from '@/lib/db/queries';
+import { createPost, getPostById, getRedirect, updatePost, type PostInput } from '@/lib/db/queries';
 import { freshDatabase } from './db';
 
 const up = await freshDatabase('posts');
@@ -41,6 +41,15 @@ const input = (over: Partial<PostInput> = {}): PostInput => ({
 
 describe.skipIf(!up)('posts in the database', () => {
   beforeEach(() => getDb().execute(sql`truncate posts, redirects restart identity cascade`));
+
+  it('refuses a save from an editor opened before someone else saved', async () => {
+    const opened = await createPost(input({ contentMd: 'Version 1' }));
+    const newer = await updatePost(opened.id, input({ contentMd: 'Two hours of writing' }), opened.updatedAt);
+    expect(newer).toMatchObject({ contentMd: 'Two hours of writing' });
+
+    expect(await updatePost(opened.id, input({ contentMd: 'Version 1, typo fixed' }), opened.updatedAt)).toBe('stale');
+    expect((await getPostById(opened.id))?.contentMd).toBe('Two hours of writing');
+  });
 
   it('redirects an old address only while the post it moved to is public', async () => {
     const { id } = await createPost(input({ status: 'draft', publishedAt: null }));

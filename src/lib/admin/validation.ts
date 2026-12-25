@@ -67,6 +67,9 @@ export const postSchema = z.object({
     .refine((v) => v === null || !Number.isNaN(Date.parse(v)), 'is not a valid date'),
 });
 
+/** An edit also says which version it started from, so it cannot overwrite a newer one. */
+export const postEditSchema = postSchema.extend({ basedOn: z.string().optional() });
+
 export const talkSchema = z.object({
   title: z.string().trim().min(1, 'is required').max(200),
   event: z.string().trim().max(200),
