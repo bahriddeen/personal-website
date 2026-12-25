@@ -244,13 +244,13 @@ export default function AdminSettingsPage({ settings }: Props) {
         <section className={card} aria-labelledby="settings-photos">
           <h2 id="settings-photos" className="mb-1 text-lg font-semibold">Photos</h2>
           <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-            The moving strip above your projects on the home page, up to {MAX_PHOTOS} photos. They are cropped to a square.
-            Remove them all to hide the strip.
+            The moving strip below your projects on the home page, up to {MAX_PHOTOS} photos. They are cropped to
+            4:5 portrait, so 1080 × 1350 works best. Remove them all to hide the strip.
           </p>
           <ul className="flex flex-col gap-3">
             {form.photos.map((photo, i) => (
               <li key={photo.url} className="flex items-center gap-3">
-                <img src={photo.url} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg border border-zinc-200 object-cover dark:border-zinc-700" />
+                <img src={photo.url} alt="" loading="lazy" className="aspect-[4/5] w-14 shrink-0 rounded-lg border border-zinc-200 object-cover dark:border-zinc-700" />
                 <input aria-label={`Photo ${i + 1} description`} className={`${inputClass} min-w-0 flex-1`} placeholder="What it shows, for people who cannot see it" value={photo.alt} maxLength={200} onChange={(e) => setPhoto(i, { alt: e.target.value })} />
                 <Btn onClick={() => set('photos', form.photos.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`}>
                   Remove

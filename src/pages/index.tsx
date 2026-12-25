@@ -42,8 +42,8 @@ export default function HomePage({ site, projects }: Props) {
       }}
     >
       <Intro site={site} />
-      <Photos photos={site.photos} />
       <Projects projects={projects} />
+      <Photos photos={site.photos} />
     </Layout>
   );
 }
