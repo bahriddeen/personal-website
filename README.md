@@ -113,6 +113,14 @@ Everything is done at `/admin` after signing in with GitHub.
   - Images: use the Image button, paste, or drop a file onto the text (PNG, JPEG, WebP, GIF,
     AVIF, up to 4 MB). The cover image is used on the blog index and in link previews.
   - Tags are comma-separated.
+- **Free guides** — *New guide* on the Posts page, in the same editor; everything above works for
+  guides too. *Where it appears* puts it on `/guides` under a category, or in the blog; if you
+  change it later, the old address redirects. The description is required: it is the text on the
+  card, at the top of the guide and in search results. Search, category buttons and the counter
+  show from three guides on. Categories are a fixed list: the key in `GUIDE_CATEGORIES`
+  (`src/lib/db/schema.ts`), the name in `src/lib/guides.ts`, the icon and colour in
+  `src/components/guides/GuideCard.tsx`. Change the name freely, never the key: guides are saved
+  with it. Before you remove a key, move its guides to another category.
 - **Talks** — title, event, date, video link, type and optional thumbnail. YouTube links play
   on the page and get their thumbnail automatically; other links open in a new tab.
 - **About** — the About page in Markdown.
@@ -120,7 +128,7 @@ Everything is done at `/admin` after signing in with GitHub.
   stage, your role, year and an image.
 - **Newsletter** — subscribers (search, filter, CSV export), *Emails* written just for
   subscribers (*New email*: subject, preview text, Markdown body), and *Send a post* to email
-  any published post once (the whole post; past 1,000 words, about the first half and a
+  any published post or guide once (the whole post; past 1,000 words, about the first half and a
   *Continue reading* button). People sign up from the form under every post, on `/blogs` and on
   `/newsletter`; they confirm by email first (double opt-in), and every email has a one-click
   unsubscribe link. When a confirmation cannot be sent (no `RESEND_API_KEY`, the daily limit, an
@@ -163,7 +171,7 @@ paragraph turn into math. Raw HTML in Markdown is ignored.
 
 ```
 src/pages/            public pages, /admin pages, API routes
-src/components/       layout, blog, talks, home, search, admin, extra (ported components)
+src/components/       layout, blog, guides, talks, home, search, admin, extra (ported components)
 src/lib/              database access, Markdown rendering, feeds, auth, validation
 drizzle/              SQL migrations
 scripts/              migrate and seed

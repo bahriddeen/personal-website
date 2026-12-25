@@ -237,7 +237,7 @@ there. That works from any server, as long as the Vercel account, the Blob store
 
 ## Check after either move
 
-- [ ] Home, blog list, a post, talks, About and *Book a Call* open, with their images
+- [ ] Home, blog list, a post, Free Guides, talks, About and *Book a Call* open, with their images
 - [ ] Sign in to the admin, change a post, save: the page shows the change
 - [ ] Upload an image
 - [ ] Sign up with another address of yours: the email arrives and its link works
