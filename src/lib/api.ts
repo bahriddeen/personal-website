@@ -1,7 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-/** Cache at the CDN for five minutes, then serve stale while refreshing in the background. */
-export const CDN_CACHE = 'public, s-maxage=300, stale-while-revalidate=86400';
+/**
+ * Cache at the CDN for five minutes, then serve stale while refreshing for five more. Saving in
+ * the admin cannot clear this copy, so its life is how long an unpublished post stays readable.
+ */
+export const CDN_CACHE = 'public, s-maxage=300, stale-while-revalidate=300';
 
 /** Wrap a read-only text endpoint: GET/HEAD only, cache headers, and a plain 500 on failure. */
 export function textEndpoint(

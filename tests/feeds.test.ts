@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { imageSize, sniffImageType } from '@/lib/admin/images';
 import { postSchema, settingsSchema, talkSchema } from '@/lib/admin/validation';
+import { textEndpoint } from '@/lib/api';
 import type { Post } from '@/lib/db/queries';
 import { llmsTxt, mdBlogs, mdPost, robotsTxt, rssXml, sitemapXml } from '@/lib/feeds';
 import { defaultSettings } from '@/lib/site';
+import { callRoute } from './http';
 
 const post: Post = {
   id: 1,
@@ -40,6 +42,14 @@ describe('Markdown mirrors', () => {
 
   it('links every post from llms.txt with absolute Markdown URLs', () => {
     expect(llmsTxt(defaultSettings, [post])).toContain('(http://localhost:3000/blogs/hello.md)');
+  });
+});
+
+describe('feeds and Markdown copies at the CDN', () => {
+  it('are gone within ten minutes of unpublishing a post', async () => {
+    const { headers } = await callRoute(textEndpoint('text/plain', async () => 'x'), { method: 'GET' });
+    const seconds = headers['cache-control'].match(/\d+/g)!.map(Number);
+    expect(seconds.reduce((sum, n) => sum + n)).toBeLessThanOrEqual(600);
   });
 });
 
