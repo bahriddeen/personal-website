@@ -85,13 +85,15 @@ export default function AdminPostsPage({ posts }: Props) {
             empty={data.rows.length === 0 ? (filtered ? 'No posts match.' : 'No posts yet.') : null}
           >
             <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-              <table className="w-full min-w-[560px] text-left text-sm">
+              {/* On phones the two date columns drop out and the dates sit under the title, so the
+                  table fits the screen instead of scrolling sideways. */}
+              <table className="w-full text-left text-sm sm:min-w-[560px]">
                 <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold">Title</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Status</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Publish date</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Last edited</th>
+                    <th scope="col" className="hidden px-4 py-3 font-semibold sm:table-cell">Publish date</th>
+                    <th scope="col" className="hidden px-4 py-3 font-semibold sm:table-cell">Last edited</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -104,17 +106,24 @@ export default function AdminPostsPage({ posts }: Props) {
                         >
                           {post.title}
                         </Link>
-                        <div className="text-xs text-zinc-500 dark:text-zinc-400">/blogs/{post.slug}</div>
+                        <div className="break-all text-xs text-zinc-500 dark:text-zinc-400">/blogs/{post.slug}</div>
+                        <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 sm:hidden">
+                          {post.publishedAt ? formatDate(post.publishedAt) : 'No publish date'}
+                          {' · edited '}
+                          {formatDate(post.updatedAt)}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium capitalize', STATE_STYLE[post.state])}>
                           {post.state}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
+                      <td className="hidden px-4 py-3 text-zinc-600 dark:text-zinc-300 sm:table-cell">
                         {post.publishedAt ? formatDate(post.publishedAt) : '—'}
                       </td>
-                      <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{formatDate(post.updatedAt)}</td>
+                      <td className="hidden px-4 py-3 text-zinc-600 dark:text-zinc-300 sm:table-cell">
+                        {formatDate(post.updatedAt)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

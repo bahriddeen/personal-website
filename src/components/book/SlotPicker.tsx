@@ -73,6 +73,8 @@ export function SlotPicker({ slots, value, onChange, invalid, describedBy }: Pro
   const canPrev = monthStart > new Date(firstDay.getFullYear(), firstDay.getMonth(), 1);
   const canNext = new Date(shown.y, shown.m + 1, 1) <= lastDay;
   const times = day ? (byDay.get(day) ?? []) : [];
+  // A day whose last time just went away has nothing to pick: show the calendar again.
+  const view = step === 'time' && times.length > 0 ? 'time' : 'date';
 
   const stepBtn = (active: boolean) =>
     cn(
@@ -90,7 +92,7 @@ export function SlotPicker({ slots, value, onChange, invalid, describedBy }: Pro
       )}
     >
       <div className="mb-4 flex items-center gap-2 text-sm">
-        <button type="button" className={stepBtn(step === 'date')} onClick={() => setStep('date')}>
+        <button type="button" className={stepBtn(view === 'date')} onClick={() => setStep('date')}>
           1. Pick a date
         </button>
         <span aria-hidden="true" className="text-zinc-300 dark:text-zinc-600">
@@ -98,15 +100,15 @@ export function SlotPicker({ slots, value, onChange, invalid, describedBy }: Pro
         </span>
         <button
           type="button"
-          className={cn(stepBtn(step === 'time'), !day && 'cursor-not-allowed')}
-          disabled={!day}
+          className={cn(stepBtn(view === 'time'), times.length === 0 && 'cursor-not-allowed')}
+          disabled={times.length === 0}
           onClick={() => setStep('time')}
         >
           2. Pick a time
         </button>
       </div>
 
-      {step === 'date' ? (
+      {view === 'date' ? (
         <div>
           <div className="mb-3 flex items-center justify-between">
             <button

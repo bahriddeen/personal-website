@@ -35,7 +35,7 @@ export function Layout({ site, seo, children }: LayoutProps) {
         <main id="content" className="flex w-full flex-col items-center px-6 sm:px-10">
           {children}
         </main>
-        <footer className="flex w-full items-center justify-center px-6 pb-12 pt-40 text-zinc-500 sm:px-10">
+        <footer className="flex w-full items-center justify-center px-6 pb-24 pt-40 text-zinc-500 sm:px-10 sm:pb-12">
           <div className="fade flex w-full max-w-[640px] animate-fade flex-col items-center justify-center gap-6">
             {site.links.length > 0 && (
               <ul className="flex flex-wrap justify-center gap-2">

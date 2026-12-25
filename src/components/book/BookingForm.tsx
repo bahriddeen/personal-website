@@ -37,11 +37,17 @@ function Label({ htmlFor, children }: { htmlFor?: string; children: ReactNode })
 export function BookingForm({ booking, taken }: { booking: BookingSettings; taken: TakenCall[] }) {
   const id = useId();
   const hydrated = useHydrated();
+  // Times the server refused as no longer free. The page itself is cached, so without this the
+  // visitor could keep picking the same taken time and getting the same error.
+  const [gone, setGone] = useState<string[]>([]);
   // Worked out in the browser: which slots are left depends on the current time, and the
   // visitor sees them in their own time zone.
   const slots = useMemo(
-    () => (hydrated ? availableSlots(booking, new Date(), taken) : null),
-    [hydrated, booking, taken],
+    () =>
+      hydrated
+        ? availableSlots(booking, new Date(), taken).filter((s) => !gone.includes(s.toISOString()))
+        : null,
+    [hydrated, booking, taken, gone],
   );
   const zone = hydrated ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
 
@@ -90,7 +96,10 @@ export function BookingForm({ booking, taken }: { booking: BookingSettings; take
           field: res.status === 409 ? 'startsAt' : (field ?? null),
           text: data.error || 'Something went wrong. Please try again.',
         });
-        if (res.status === 409) setStartsAt(null);
+        if (res.status === 409) {
+          setGone((list) => [...list, startsAt]);
+          setStartsAt(null);
+        }
         return;
       }
       setState({ kind: 'done', name: name.trim().split(/\s+/)[0], email, startsAt });
