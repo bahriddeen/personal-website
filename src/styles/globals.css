@@ -87,6 +87,7 @@ html.dark {
 }
 .dark .prose {
   color: #d4d4d8;
+  --tw-prose-counters: #a1a1aa; /* the numbers of a list: the plugin's grey is too dark here */
 }
 .prose a {
   color: #61829a;
