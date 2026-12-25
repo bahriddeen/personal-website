@@ -50,6 +50,18 @@ export async function uploadImage(file: File): Promise<UploadedImage> {
   return { url: data.url, width: data.width ?? null, height: data.height ?? null };
 }
 
+/**
+ * What a form shows once its save returns: the stored values, except for fields changed while
+ * the save was on its way, which would otherwise be overwritten and lost.
+ */
+export function afterSave<T extends object>(now: T, sent: T, saved: T): T {
+  const next = { ...saved };
+  for (const key of Object.keys(saved) as Array<keyof T>) {
+    if (now[key] !== sent[key]) next[key] = now[key];
+  }
+  return next;
+}
+
 /** ISO timestamp → value for <input type="datetime-local"> in the browser's time zone. */
 export function toLocalInput(iso: string | null): string {
   if (!iso) return '';

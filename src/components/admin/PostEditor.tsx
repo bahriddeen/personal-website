@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { adminFetch, fromLocalInput, toLocalInput, uploadImage } from '@/lib/admin/client';
+import { adminFetch, afterSave, fromLocalInput, toLocalInput, uploadImage } from '@/lib/admin/client';
 import { useLocalBackup } from '@/lib/admin/use-local-backup';
 import { useSaveShortcut } from '@/lib/admin/use-save-shortcut';
 import { useUnsavedChangesWarning } from '@/lib/admin/use-unsaved-changes';
@@ -160,6 +160,7 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
     }
     setBusy(action);
     setMessage(null);
+    const sent = form;
     const payload = {
       title: form.title,
       slug: form.slug,
@@ -181,7 +182,7 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
       const nextForm = formFrom(saved);
       backup.clear(); // before the key changes from "new" to the post's id
       setPost(saved);
-      setForm(nextForm);
+      setForm((now) => afterSave(now, sent, nextForm));
       setSavedSnapshot(JSON.stringify(nextForm));
       setSlugLocked(true);
 

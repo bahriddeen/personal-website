@@ -2,7 +2,7 @@ import type { GetServerSideProps } from 'next';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { AdminShell, Btn, Field, Notice, inputClass, type Message } from '@/components/admin/AdminShell';
-import { adminFetch, uploadImage } from '@/lib/admin/client';
+import { adminFetch, afterSave, uploadImage } from '@/lib/admin/client';
 import { adminPage } from '@/lib/admin/server';
 import { useUnsavedChangesWarning } from '@/lib/admin/use-unsaved-changes';
 import { getSettings } from '@/lib/db/queries';
@@ -47,6 +47,8 @@ export default function AdminSettingsPage({ settings }: Props) {
   async function save() {
     setBusy('save');
     setMessage(null);
+    const sent = form;
+    const sentMarquee = marquee;
     try {
       const payload: SiteSettings = {
         ...form,
@@ -58,8 +60,8 @@ export default function AdminSettingsPage({ settings }: Props) {
       const { settings: saved } = await adminFetch<{ settings: SiteSettings }>('/api/admin/settings', 'PUT', payload);
       // Show what was stored, e.g. "@name" becomes https://t.me/name.
       const savedMarquee = saved.marquee.join(', ');
-      setForm(saved);
-      setMarquee(savedMarquee);
+      setForm((now) => afterSave(now, sent, saved));
+      setMarquee((now) => (now === sentMarquee ? savedMarquee : now));
       setSavedSnapshot(JSON.stringify([saved, savedMarquee]));
       setMessage({ kind: 'ok', text: 'Settings saved. Pages on the site are updating now.' });
     } catch (err) {

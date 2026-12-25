@@ -8,7 +8,7 @@ import {
   inputClass,
   type Message,
 } from '@/components/admin/AdminShell';
-import { adminFetch } from '@/lib/admin/client';
+import { adminFetch, afterSave } from '@/lib/admin/client';
 import { adminPage } from '@/lib/admin/server';
 import { useUnsavedChangesWarning } from '@/lib/admin/use-unsaved-changes';
 import {
@@ -159,9 +159,10 @@ export default function AdminBookingPage({
     setSaving(true);
     setFormMsg(null);
     try {
-      const { booking: saved } = await adminFetch<{ booking: BookingSettings }>('/api/admin/booking', 'PUT', form);
+      const sent = form;
+      const { booking: saved } = await adminFetch<{ booking: BookingSettings }>('/api/admin/booking', 'PUT', sent);
       // Show what was stored (days and times sorted, duplicates dropped).
-      setForm(saved);
+      setForm((now) => afterSave(now, sent, saved));
       setSavedSnapshot(JSON.stringify(saved));
       setFormMsg({ kind: 'ok', text: 'Saved. The Book a call page is updating now.' });
     } catch (err) {

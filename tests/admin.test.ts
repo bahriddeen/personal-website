@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterSave } from '@/lib/admin/client';
 import { toPostInput } from '@/lib/admin/posts';
 import { isUniqueViolation } from '@/lib/admin/server';
 import { isCalendarDay, postSchema, talkSchema } from '@/lib/admin/validation';
@@ -109,5 +110,14 @@ describe('post input', () => {
     expect(postSchema.safeParse({ ...base, slug: 'Hello World' }).success).toBe(false);
     expect(postSchema.safeParse({ ...base, slug: 'a--b' }).success).toBe(false);
     expect(postSchema.safeParse({ ...base, publishedAt: 'not a date' }).success).toBe(false);
+  });
+});
+
+describe('a form after its save', () => {
+  it('keeps what was typed while saving and takes the stored value of everything else', () => {
+    const sent = { title: 'Hello ', body: 'One', links: ['a'] };
+    const now = { ...sent, body: 'One and two' };
+    const saved = { title: 'Hello', body: 'One', links: ['a'] };
+    expect(afterSave(now, sent, saved)).toEqual({ title: 'Hello', body: 'One and two', links: ['a'] });
   });
 });

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useState } from 'react';
-import { adminFetch } from '@/lib/admin/client';
+import { adminFetch, afterSave } from '@/lib/admin/client';
 import { useUnsavedChangesWarning } from '@/lib/admin/use-unsaved-changes';
 import type { Campaign } from '@/lib/campaigns';
 import { formatDate } from '@/lib/format';
@@ -72,13 +72,14 @@ export function CampaignEditor({
   /** Saves when there is anything to save; returns the stored email, or null after an error. */
   async function save(): Promise<Campaign | null> {
     if (campaign && !dirty) return campaign;
+    const sent = form;
     try {
       const { campaign: saved } = campaign
         ? await adminFetch<{ campaign: Campaign }>(`/api/admin/campaigns/${campaign.id}`, 'PUT', form)
         : await adminFetch<{ campaign: Campaign }>('/api/admin/campaigns', 'POST', form);
       const next = formFrom(saved);
       setCampaign(saved);
-      setForm(next);
+      setForm((now) => afterSave(now, sent, next));
       setSavedSnapshot(JSON.stringify(next));
       if (!campaign) {
         // A new email now has an address of its own. Update the URL (and the router's record
