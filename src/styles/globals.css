@@ -5,6 +5,8 @@
 /* ---------- base ---------- */
 :root {
   color-scheme: light;
+  /* Neutral zinc, readable on both themes; otherwise the browser picks its own colour. */
+  scrollbar-color: #71717a transparent;
 }
 :root.dark {
   color-scheme: dark;

@@ -36,7 +36,7 @@ function ReadingProgress() {
       className="fixed left-0 top-0 z-50 h-1 w-full bg-zinc-200 dark:bg-zinc-800"
     >
       <div
-        className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-150 ease-out"
+        className="h-full bg-zinc-800 transition-all duration-150 ease-out dark:bg-zinc-200"
         style={{ width: `${progress}%` }}
       />
     </div>
