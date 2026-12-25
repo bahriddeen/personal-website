@@ -40,8 +40,6 @@ type Props = {
   emailMode: 'real' | 'log' | 'off';
   /** The email body as sent, for an email that has already gone out. */
   sentHtml: string | null;
-  /** A send that was cut off part-way (see lib/campaign-state.ts): editable and sendable again. */
-  interrupted?: boolean;
 };
 
 /** Write, test and send a newsletter email that is not a blog post. */
@@ -50,7 +48,6 @@ export function CampaignEditor({
   activeSubscribers,
   emailMode,
   sentHtml: initialSentHtml,
-  interrupted = false,
 }: Props) {
   const router = useRouter();
   const [campaign, setCampaign] = useState<Campaign | null>(initial);
@@ -65,8 +62,9 @@ export function CampaignEditor({
   const [busy, setBusy] = useState<null | 'save' | 'test' | 'send' | 'delete'>(null);
   const [message, setMessage] = useState<Message>(null);
 
-  const wasInterrupted = interrupted && campaign?.status === 'sending';
-  const editable = !campaign || campaign.status === 'draft' || wasInterrupted;
+  const editable = !campaign || campaign.status === 'draft';
+  /** A send that stopped after reaching some people. */
+  const paused = campaign?.status === 'paused';
   const dirty = editable && JSON.stringify(form) !== savedSnapshot;
   const allowLeave = useUnsavedChangesWarning(dirty);
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -139,17 +137,24 @@ export function CampaignEditor({
   const onSend = () =>
     run('send', async () => {
       const people = `${activeSubscribers} active ${activeSubscribers === 1 ? 'subscriber' : 'subscribers'}`;
-      if (!window.confirm(`Send “${form.subject.trim()}” to ${people}? This can't be undone.`)) return;
+      const question = paused
+        ? `Continue sending “${form.subject.trim()}” to everyone who does not have it yet?`
+        : `Send “${form.subject.trim()}” to ${people}? This can't be undone.`;
+      if (!window.confirm(question)) return;
       const saved = await save();
       if (!saved) return;
-      const { recipients } = await adminFetch<{ recipients: number }>(
+      const { recipients, stopped } = await adminFetch<{ recipients: number; stopped: string | null }>(
         `/api/admin/campaigns/${saved.id}/send`,
         'POST',
         { to: 'subscribers' },
       );
       const now = new Date().toISOString();
-      setCampaign({ ...saved, status: 'sent', recipients, sentAt: now, updatedAt: now });
-      setMessage({ kind: 'ok', text: `Sent to ${recipients} ${recipients === 1 ? 'subscriber' : 'subscribers'}.` });
+      setCampaign({ ...saved, status: stopped ? 'paused' : 'sent', recipients, sentAt: now, updatedAt: now });
+      setMessage(
+        stopped
+          ? { kind: 'error', text: stopped }
+          : { kind: 'ok', text: `Sent to ${recipients} ${recipients === 1 ? 'subscriber' : 'subscribers'}.` },
+      );
       // Show it read-only, exactly as it went out. The email is already gone, so a failure to
       // draw this copy must not be reported as a failed send.
       try {
@@ -186,8 +191,8 @@ export function CampaignEditor({
               ? 'Not saved yet. Emails go to subscribers only; they never appear on the site.'
               : campaign.status === 'sent'
                 ? `Sent ${campaign.sentAt ? formatDate(campaign.sentAt) : ''} to ${campaign.recipients} ${campaign.recipients === 1 ? 'subscriber' : 'subscribers'}.`
-                : wasInterrupted
-                  ? 'A send of this email was cut off. Some subscribers may already have it: check your Resend log before sending again.'
+                : paused
+                  ? `Sent to ${campaign.recipients} so far, then it stopped. Continue to reach the others; nobody gets it twice.`
                   : campaign.status === 'sending'
                     ? 'Sending now…'
                     : 'Draft — not sent yet.'}
@@ -308,6 +313,16 @@ export function CampaignEditor({
         </div>
       )}
       {!editable && message && <Notice message={message} />}
+      {paused && (
+        <Btn
+          variant="primary"
+          className="self-start"
+          onClick={onSend}
+          disabled={busy !== null || emailMode === 'off'}
+        >
+          {busy === 'send' ? 'Sending…' : 'Continue sending'}
+        </Btn>
+      )}
     </div>
   );
 }

@@ -2,14 +2,14 @@
  * Newsletter emails written on their own (announcements, updates, offers): not blog posts and
  * never shown on the site. Drafted and sent from Admin → Newsletter to every active subscriber.
  */
-import { and, count, desc, eq, ilike, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, lt, ne, or, sql } from 'drizzle-orm';
 import { clampPage, containsPattern, type ListPage, type ListQuery } from '@/lib/admin/paging';
-import { STALE_SENDING_MS, isStaleSending } from '@/lib/campaign-state';
+import { isStaleSending } from '@/lib/campaign-state';
 import { getDb } from '@/lib/db/client';
 import { CAMPAIGN_STATUSES, campaigns, subscribers } from '@/lib/db/schema';
 import { sendEmails } from '@/lib/email';
 import { renderEmailMarkdown } from '@/lib/email-markdown';
-import { campaignEmail } from '@/lib/newsletter';
+import { NO_SUBSCRIBERS, campaignEmail, sendToSubscribers, staleBefore, type SendResult } from '@/lib/newsletter';
 
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 
@@ -31,13 +31,17 @@ export type CampaignInput = { subject: string; preheader: string; bodyMd: string
 
 type Row = typeof campaigns.$inferSelect;
 
+/** A send that was cut off is shown as stopped part-way, or as a draft if nobody has it yet. */
+const shownStatus = (r: Pick<Row, 'status' | 'recipients' | 'updatedAt'>): CampaignStatus =>
+  isStaleSending(r) ? (r.recipients > 0 ? 'paused' : 'draft') : r.status;
+
 function toCampaign(r: Row): Campaign {
   return {
     id: r.id,
     subject: r.subject,
     preheader: r.preheader,
     bodyMd: r.bodyMd,
-    status: r.status,
+    status: shownStatus(r),
     recipients: r.recipients,
     sentAt: r.sentAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
@@ -49,8 +53,8 @@ export const CAMPAIGN_FILTERS = ['all', 'draft', 'sent'] as const;
 export type CampaignFilter = (typeof CAMPAIGN_FILTERS)[number];
 export const CAMPAIGN_PAGE_SIZE = 10;
 
-/** "sent" includes one still going out. */
-const isSentOrSending = inArray(campaigns.status, ['sent', 'sending']);
+/** "sent" includes one still going out, or stopped part-way. */
+const isSentOrSending = ne(campaigns.status, 'draft');
 
 /** Emails newest-touched first, a page at a time, matching the subject. */
 export async function listCampaignPage(
@@ -96,6 +100,7 @@ export async function listCampaignPage(
     counts,
     rows: rows.map((r) => ({
       ...r,
+      status: shownStatus(r),
       sentAt: r.sentAt?.toISOString() ?? null,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
@@ -120,16 +125,14 @@ export type CampaignResult =
 const GONE = 'This email no longer exists.';
 const LOCKED = 'This email has already been sent, so it can no longer be changed.';
 
+/** A send that was cut off (see lib/campaign-state.ts). */
+const isCutOff = () => and(eq(campaigns.status, 'sending'), lt(campaigns.updatedAt, staleBefore()));
+
 /**
- * Emails that can still be changed, deleted or sent: drafts, and ones whose send was cut off
- * (see lib/campaign-state.ts). The database decides, in the same statement that changes the row.
+ * Emails that can still be changed or deleted: drafts, and ones cut off before reaching anyone.
+ * The database decides, in the same statement that changes the row.
  */
-function isOpen() {
-  return or(
-    eq(campaigns.status, 'draft'),
-    and(eq(campaigns.status, 'sending'), lt(campaigns.updatedAt, new Date(Date.now() - STALE_SENDING_MS))),
-  );
-}
+const isOpen = () => or(eq(campaigns.status, 'draft'), and(isCutOff(), eq(campaigns.recipients, 0)));
 
 /** Only drafts can be edited: once an email has gone out, it stays as it was sent. */
 export async function updateCampaign(id: number, input: CampaignInput): Promise<CampaignResult> {
@@ -164,61 +167,44 @@ export function sendProblem(c: Pick<Campaign, 'subject' | 'bodyMd'>): string | n
   return null;
 }
 
-async function activeSubscribers() {
-  return getDb()
-    .select({ email: subscribers.email, token: subscribers.token })
-    .from(subscribers)
-    .where(eq(subscribers.status, 'active'));
-}
-
 export async function countActiveSubscribers(): Promise<number> {
   const [row] = await getDb().select({ n: count() }).from(subscribers).where(eq(subscribers.status, 'active'));
   return Number(row?.n ?? 0);
 }
 
 /**
- * Emails a draft to every active subscriber. The draft is claimed first (draft → sending in
- * one statement), so two clicks or two tabs cannot send it twice. If sending fails it goes back
- * to being a draft and can be retried.
+ * Emails a draft to every active subscriber, or continues one that stopped part-way. It is
+ * claimed first (→ sending in one statement), so two clicks or two tabs cannot both send. If it
+ * reaches nobody it goes back to being a draft.
  */
-export async function sendCampaign(
-  id: number,
-  siteTitle: string,
-): Promise<{ ok: true; recipients: number } | { ok: false; status: 400 | 404 | 409; error: string }> {
+export async function sendCampaign(id: number, siteTitle: string): Promise<SendResult> {
   const db = getDb();
   const current = await getCampaign(id);
   if (!current) return { ok: false, status: 404, error: GONE };
-  if (current.status === 'sending' && !isStaleSending(current)) {
-    return { ok: false, status: 409, error: 'This email is already being sent.' };
-  }
   if (current.status === 'sent') return { ok: false, status: 409, error: 'This email has already been sent.' };
   const problem = sendProblem(current);
   if (problem) return { ok: false, status: 400, error: problem };
-  const list = await activeSubscribers();
-  if (list.length === 0) return { ok: false, status: 409, error: 'There are no active subscribers to send to yet.' };
+  if ((await countActiveSubscribers()) === 0) return { ok: false, status: 409, error: NO_SUBSCRIBERS };
 
   const [claimed] = await db
     .update(campaigns)
     .set({ status: 'sending', updatedAt: new Date() })
-    .where(and(eq(campaigns.id, id), isOpen()))
+    .where(and(eq(campaigns.id, id), or(eq(campaigns.status, 'draft'), eq(campaigns.status, 'paused'), isCutOff())))
     .returning();
   if (!claimed) return { ok: false, status: 409, error: 'This email is already being sent.' };
 
-  try {
-    // Send exactly what was claimed, even if the draft was saved again a moment earlier.
-    const html = await renderEmailMarkdown(claimed.bodyMd);
-    const content = { subject: claimed.subject, preheader: claimed.preheader, bodyMd: claimed.bodyMd, html };
-    const sent = await sendEmails(list.map((s) => campaignEmail(siteTitle, s.email, s.token, content)));
-    const now = new Date();
-    await db
-      .update(campaigns)
-      .set({ status: 'sent', recipients: sent, sentAt: now, updatedAt: now })
-      .where(eq(campaigns.id, id));
-    return { ok: true, recipients: sent };
-  } catch (err) {
-    await db.update(campaigns).set({ status: 'draft', updatedAt: new Date() }).where(eq(campaigns.id, id));
-    throw err;
-  }
+  // Send exactly what was claimed, even if the draft was saved again a moment earlier.
+  const { subject, preheader, bodyMd } = claimed;
+  const html = await renderEmailMarkdown(bodyMd);
+  return sendToSubscribers(
+    claimed,
+    (s) => campaignEmail(siteTitle, s.email, s.token, { subject, preheader, bodyMd, html }),
+    ({ status, ...progress }) =>
+      db
+        .update(campaigns)
+        .set({ ...progress, status: status === 'paused' && progress.recipients === 0 ? 'draft' : status })
+        .where(eq(campaigns.id, id)),
+  );
 }
 
 /**

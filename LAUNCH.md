@@ -90,10 +90,11 @@ Anyone ──► hello@bahriddin.com ──► Cloudflare Email Routing ──�
   - the site's key, stored in Vercel as `RESEND_API_KEY`;
   - **Gmail SMTP**, used only by Gmail.
   Revoking one does not break the other.
-- **Free plan: 100 emails a day, 3,000 a month**, shared by everything above. A newsletter goes
-  to every subscriber at once, so past about 100 subscribers one send will not fit in a day.
-  Before that point, either move to Resend Pro ($20/month, no daily limit) or check how the site
-  handles a send that hits the cap.
+- **Free plan: 100 emails a day, 3,000 a month**, shared by everything above. Past about 100
+  subscribers one newsletter will not fit in a day: the send stops at the limit and *Continue* in
+  the admin mails the rest the next day (the limit resets at midnight UTC). While the limit is used
+  up, signup confirmations, booking alerts and Gmail's hello@ cannot send either, so move to
+  Resend Pro ($20/month, no daily limit) before that point.
 - Tested on launch day: signing up at `/newsletter` delivered the confirmation email.
 
 ### Receiving: Cloudflare Email Routing

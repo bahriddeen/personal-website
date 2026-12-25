@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { and, count, desc, eq, ilike, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, isNull, lt, or, sql } from 'drizzle-orm';
 import { clampPage, containsPattern, type ListPage, type ListQuery } from '@/lib/admin/paging';
+import { STALE_SENDING_MS } from '@/lib/campaign-state';
 import { getDb } from '@/lib/db/client';
 import { newsletterIssues, posts, subscribers } from '@/lib/db/schema';
-import { emailConfigured, escapeHtml, sendEmails, type EmailMessage } from '@/lib/email';
+import { EmailRefused, MAX_BATCH, emailConfigured, escapeHtml, sendEmails, type EmailMessage } from '@/lib/email';
 import { emailExcerpt, renderEmailMarkdown } from '@/lib/email-markdown';
 import { SITE_URL, absoluteUrl } from '@/lib/site';
 
@@ -226,20 +227,33 @@ export async function countQueuedConfirmations(): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-/** Sends the confirmation email to every queued signup. Returns how many went out. */
-export async function sendQueuedConfirmations(siteTitle: string): Promise<number> {
+/**
+ * Sends the confirmation email to every queued signup. One by one, each marked as it goes, so
+ * stopping part-way repeats nobody. Returns how many went out and how many are still waiting.
+ */
+export async function sendQueuedConfirmations(siteTitle: string): Promise<{ sent: number; left: number }> {
   const db = getDb();
   const queued = await db
     .select({ id: subscribers.id, email: subscribers.email, token: subscribers.token })
     .from(subscribers)
-    .where(and(eq(subscribers.status, 'pending'), isNull(subscribers.confirmSentAt)));
-  if (queued.length === 0) return 0;
-  const sent = await sendEmails(queued.map((s) => confirmEmail(siteTitle, s.email, s.token)));
-  await db
-    .update(subscribers)
-    .set({ confirmSentAt: new Date() })
-    .where(inArray(subscribers.id, queued.map((s) => s.id)));
-  return sent;
+    .where(and(eq(subscribers.status, 'pending'), isNull(subscribers.confirmSentAt)))
+    .orderBy(asc(subscribers.id));
+  let sent = 0;
+  let done = 0;
+  for (const s of queued) {
+    try {
+      await sendEmails([confirmEmail(siteTitle, s.email, s.token)]);
+      sent++;
+    } catch (err) {
+      console.error('[newsletter] confirmation not sent', err);
+      // An address that is refused leaves the queue as well. Anything else (the sending limit, an
+      // outage) would stop the next one too.
+      if (!(err instanceof EmailRefused && err.badMessage)) break;
+    }
+    await db.update(subscribers).set({ confirmSentAt: new Date() }).where(eq(subscribers.id, s.id));
+    done++;
+  }
+  return { sent, left: queued.length - done };
 }
 
 /** Returns false when the token matches nobody or the address has since unsubscribed. */
@@ -393,6 +407,8 @@ export type IssueRow = {
   title: string;
   slug: string;
   publishedAt: string | null;
+  /** null: never sent. "paused" and "sending" have reached `recipients` people so far. */
+  status: (typeof newsletterIssues.$inferSelect)['status'] | null;
   sentAt: string | null;
   recipients: number;
 };
@@ -402,8 +418,9 @@ export type IssueFilter = (typeof ISSUE_FILTERS)[number];
 export const ISSUE_PAGE_SIZE = 10;
 
 const isPublicPost = and(eq(posts.status, 'published'), sql`${posts.publishedAt} <= now()`);
-const wasSent = sql`${newsletterIssues.postId} is not null`;
-const notSent = sql`${newsletterIssues.postId} is null`;
+const wasSent = eq(newsletterIssues.status, 'sent');
+/** Includes a post that has only reached some subscribers. */
+const notSent = sql`${newsletterIssues.status} is distinct from 'sent'`;
 
 /**
  * Public posts, newest first, with when (if ever) each was emailed; a page at a time, so the
@@ -437,6 +454,7 @@ export async function listIssuePage(query: ListQuery<IssueFilter>): Promise<List
       title: posts.title,
       slug: posts.slug,
       publishedAt: posts.publishedAt,
+      status: newsletterIssues.status,
       sentAt: newsletterIssues.sentAt,
       recipients: newsletterIssues.recipients,
     })
@@ -457,6 +475,7 @@ export async function listIssuePage(query: ListQuery<IssueFilter>): Promise<List
       title: r.title,
       slug: r.slug,
       publishedAt: r.publishedAt ? r.publishedAt.toISOString() : null,
+      status: r.status,
       sentAt: r.sentAt ? r.sentAt.toISOString() : null,
       recipients: r.recipients ?? 0,
     })),
@@ -464,46 +483,107 @@ export async function listIssuePage(query: ListQuery<IssueFilter>): Promise<List
 }
 
 export type SendResult =
-  | { ok: true; recipients: number }
-  | { ok: false; status: 404 | 409; error: string };
+  /** `stopped` says why some subscribers have not been reached yet; sending again continues. */
+  | { ok: true; recipients: number; stopped: string | null }
+  | { ok: false; status: 400 | 404 | 409 | 502; error: string };
 
 /**
- * Emails a public post to every active subscriber. The issue row is claimed first, so two
- * clicks (or two tabs) cannot send the same post twice; if sending fails the claim is
- * released and the send can be retried.
+ * Emails everyone active after `from.lastSubscriberId`, in id order, and saves how far it got
+ * after every accepted batch. However a send ends (email limit, timeout, crash), the next one
+ * picks up at the first person who has not been mailed.
+ */
+export async function sendToSubscribers(
+  from: { recipients: number; lastSubscriberId: number },
+  message: (to: { email: string; token: string }) => EmailMessage,
+  save: (progress: {
+    status: 'sending' | 'paused' | 'sent';
+    recipients: number;
+    lastSubscriberId: number;
+    updatedAt: Date;
+    sentAt?: Date;
+  }) => Promise<unknown>,
+): Promise<SendResult> {
+  let { recipients, lastSubscriberId } = from;
+  let size = MAX_BATCH;
+  try {
+    for (;;) {
+      const batch = await getDb()
+        .select({ id: subscribers.id, email: subscribers.email, token: subscribers.token })
+        .from(subscribers)
+        .where(and(eq(subscribers.status, 'active'), gt(subscribers.id, lastSubscriberId)))
+        .orderBy(asc(subscribers.id))
+        .limit(size);
+      if (batch.length === 0) break;
+      try {
+        await sendEmails(batch.map(message), { once: true });
+      } catch (err) {
+        // A batch bigger than what is left of the limit is refused whole, so try a smaller one.
+        if (!(err instanceof EmailRefused && err.overLimit) || batch.length === 1) throw err;
+        size = Math.floor(batch.length / 2);
+        continue;
+      }
+      recipients += batch.length;
+      lastSubscriberId = batch[batch.length - 1].id;
+      await save({ status: 'sending', recipients, lastSubscriberId, updatedAt: new Date() });
+    }
+    const now = new Date();
+    await save({ status: 'sent', recipients, lastSubscriberId, updatedAt: now, sentAt: now });
+    return { ok: true, recipients, stopped: null };
+  } catch (err) {
+    console.error(`[newsletter] send stopped after ${recipients}`, err);
+    await save({ status: 'paused', recipients, lastSubscriberId, updatedAt: new Date() });
+    const why =
+      err instanceof EmailRefused && err.overLimit
+        ? "your Resend plan's sending limit is used up (the free plan allows 100 emails a day and starts again at midnight UTC)."
+        : 'the email service did not accept the rest. The server log has the details.';
+    if (recipients === 0) return { ok: false, status: 502, error: `Nothing was sent: ${why}` };
+    return {
+      ok: true,
+      recipients,
+      stopped: `Sent to ${recipients} so far, then stopped: ${why} Continue later to reach the others; nobody gets it twice.`,
+    };
+  }
+}
+
+/** A "sending" row untouched since this moment was cut off (see lib/campaign-state.ts). */
+export const staleBefore = () => new Date(Date.now() - STALE_SENDING_MS);
+
+export const NO_SUBSCRIBERS = 'There are no active subscribers to send to yet.';
+
+/**
+ * Emails a public post to every active subscriber, or to the ones an earlier, stopped send did
+ * not reach. The row is claimed first, so two clicks (or two tabs) cannot both send.
  */
 export async function sendPostToSubscribers(postId: number, siteTitle: string): Promise<SendResult> {
   const db = getDb();
   const [post] = await db
     .select()
     .from(posts)
-    .where(and(eq(posts.id, postId), eq(posts.status, 'published'), sql`${posts.publishedAt} <= now()`))
+    .where(and(eq(posts.id, postId), isPublicPost))
     .limit(1);
   if (!post) return { ok: false, status: 404, error: 'That post is not published yet.' };
+  if ((await subscriberCounts()).active === 0) return { ok: false, status: 409, error: NO_SUBSCRIBERS };
 
-  const claimed = await db
+  const [claimed] = await db
     .insert(newsletterIssues)
-    .values({ postId, recipients: 0 })
-    .onConflictDoNothing()
-    .returning({ postId: newsletterIssues.postId });
-  if (claimed.length === 0) {
-    return { ok: false, status: 409, error: 'This post has already been sent to subscribers.' };
+    .values({ postId, status: 'sending' })
+    .onConflictDoUpdate({
+      target: newsletterIssues.postId,
+      set: { status: 'sending', updatedAt: new Date() },
+      setWhere: or(
+        eq(newsletterIssues.status, 'paused'),
+        and(eq(newsletterIssues.status, 'sending'), lt(newsletterIssues.updatedAt, staleBefore())),
+      ),
+    })
+    .returning();
+  if (!claimed) {
+    return { ok: false, status: 409, error: 'This post has already been sent, or is being sent right now.' };
   }
 
-  try {
-    const list = await db
-      .select({ email: subscribers.email, token: subscribers.token })
-      .from(subscribers)
-      .where(eq(subscribers.status, 'active'));
-    const issue = await preparePost(post);
-    const sent = await sendEmails(list.map((s) => postEmail(siteTitle, s.email, s.token, issue)));
-    await db
-      .update(newsletterIssues)
-      .set({ recipients: sent, sentAt: new Date() })
-      .where(eq(newsletterIssues.postId, postId));
-    return { ok: true, recipients: sent };
-  } catch (err) {
-    await db.delete(newsletterIssues).where(eq(newsletterIssues.postId, postId));
-    throw err;
-  }
+  const content = await preparePost(post);
+  return sendToSubscribers(
+    claimed,
+    (s) => postEmail(siteTitle, s.email, s.token, content),
+    (progress) => db.update(newsletterIssues).set(progress).where(eq(newsletterIssues.postId, postId)),
+  );
 }

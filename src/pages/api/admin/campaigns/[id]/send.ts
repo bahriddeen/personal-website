@@ -18,6 +18,6 @@ export default withAdmin({
     }
     const result = await sendCampaign(id, title);
     if (!result.ok) return res.status(result.status).json({ error: result.error });
-    return res.status(200).json({ ok: true, recipients: result.recipients });
+    return res.status(200).json(result);
   },
 });

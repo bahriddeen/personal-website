@@ -14,11 +14,10 @@ export default withAdmin({
     if (!data) return;
     const site = await getSettings();
     if ('action' in data) {
-      const sent = await sendQueuedConfirmations(site.title);
-      return res.status(200).json({ ok: true, sent });
+      return res.status(200).json(await sendQueuedConfirmations(site.title));
     }
     const result = await sendPostToSubscribers(data.postId, site.title);
     if (!result.ok) return res.status(result.status).json({ error: result.error });
-    return res.status(200).json({ ok: true, recipients: result.recipients });
+    return res.status(200).json(result);
   },
 });

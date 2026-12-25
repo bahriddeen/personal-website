@@ -98,21 +98,32 @@ export const subscribers = pgTable('subscribers', {
   unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true, mode: 'date' }),
 });
 
+/**
+ * How far a send got. Subscribers are mailed in id order, so everyone up to `lastSubscriberId`
+ * has it and a send that stopped ("paused") continues after them.
+ */
+const lastSubscriberId = () => integer('last_subscriber_id').notNull().default(0);
+
+export const ISSUE_STATUSES = ['sending', 'paused', 'sent'] as const;
+
 /** One row per post emailed to subscribers, so a post is never sent twice. */
 export const newsletterIssues = pgTable('newsletter_issues', {
   postId: integer('post_id')
     .primaryKey()
     .references(() => posts.id, { onDelete: 'cascade' }),
+  status: text('status', { enum: ISSUE_STATUSES }).notNull().default('sent'),
   sentAt: timestamp('sent_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   recipients: integer('recipients').notNull().default(0),
+  lastSubscriberId: lastSubscriberId(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });
 
-export const CAMPAIGN_STATUSES = ['draft', 'sending', 'sent'] as const;
+export const CAMPAIGN_STATUSES = ['draft', 'sending', 'paused', 'sent'] as const;
 
 /**
  * Newsletter emails written on their own (announcements, updates, offers), as opposed to a blog
  * post sent to subscribers. They are never shown on the site. "sending" claims a campaign while
- * it goes out, so it cannot be sent twice.
+ * it goes out, so it cannot be sent twice; "paused" is one that stopped after reaching some people.
  */
 export const campaigns = pgTable('campaigns', {
   id: serial('id').primaryKey(),
@@ -122,6 +133,7 @@ export const campaigns = pgTable('campaigns', {
   bodyMd: text('body_md').notNull().default(''),
   status: text('status', { enum: CAMPAIGN_STATUSES }).notNull().default('draft'),
   recipients: integer('recipients').notNull().default(0),
+  lastSubscriberId: lastSubscriberId(),
   sentAt: timestamp('sent_at', { withTimezone: true, mode: 'date' }),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),

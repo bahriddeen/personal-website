@@ -74,11 +74,16 @@ export default function AdminNewsletterPage({
     setConfirmBusy(true);
     setMessage(null);
     try {
-      const res = await adminFetch<{ sent: number }>('/api/admin/newsletter', 'POST', {
+      const { sent, left } = await adminFetch<{ sent: number; left: number }>('/api/admin/newsletter', 'POST', {
         action: 'send-confirmations',
       });
-      setQueued(0);
-      setMessage({ kind: 'ok', text: `Sent ${res.sent} confirmation ${res.sent === 1 ? 'email' : 'emails'}.` });
+      setQueued(left);
+      const done = `Sent ${sent} confirmation ${sent === 1 ? 'email' : 'emails'}.`;
+      setMessage(
+        left === 0
+          ? { kind: 'ok', text: done }
+          : { kind: 'error', text: `${done} ${left} still waiting: the email service did not accept more. Try again later.` },
+      );
     } catch (err) {
       setMessage({ kind: 'error', text: (err as Error).message });
     } finally {
@@ -334,6 +339,7 @@ function SubscriberLine({ s }: { s: SubscriberRow }) {
 const CAMPAIGN_STYLE: Record<CampaignStatus, string> = {
   draft: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200',
   sending: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+  paused: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
   sent: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
 };
 
@@ -403,7 +409,9 @@ function CampaignList({ initial }: { initial: ListPage<CampaignSummary, Campaign
                     <span className="tabular-nums">
                       {c.status === 'sent' && c.sentAt
                         ? `${formatDate(c.sentAt)} · ${c.recipients} ${c.recipients === 1 ? 'recipient' : 'recipients'}`
-                        : `Edited ${formatDate(c.updatedAt)}`}
+                        : c.status === 'paused'
+                          ? `Sent to ${c.recipients} so far`
+                          : `Edited ${formatDate(c.updatedAt)}`}
                     </span>
                   </span>
                 </li>
@@ -438,20 +446,25 @@ function IssueList({
 
   async function send(issue: IssueRow) {
     const ok = window.confirm(
-      `Email “${issue.title}” to ${activeSubscribers} active ${activeSubscribers === 1 ? 'subscriber' : 'subscribers'}? This can't be undone.`,
+      issue.recipients > 0
+        ? `Continue sending “${issue.title}” to everyone who does not have it yet?`
+        : `Email “${issue.title}” to ${activeSubscribers} active ${activeSubscribers === 1 ? 'subscriber' : 'subscribers'}? This can't be undone.`,
     );
     if (!ok) return;
     setBusy(issue.postId);
     setMessage(null);
     try {
-      const res = await adminFetch<{ recipients: number }>('/api/admin/newsletter', 'POST', {
-        postId: issue.postId,
-      });
-      setMessage({
-        kind: 'ok',
-        text: `Sent “${issue.title}” to ${res.recipients} ${res.recipients === 1 ? 'subscriber' : 'subscribers'}.`,
-      });
-      // The post now belongs under "Sent".
+      const { recipients, stopped } = await adminFetch<{ recipients: number; stopped: string | null }>(
+        '/api/admin/newsletter',
+        'POST',
+        { postId: issue.postId },
+      );
+      setMessage(
+        stopped
+          ? { kind: 'error', text: stopped }
+          : { kind: 'ok', text: `Sent “${issue.title}” to ${recipients} ${recipients === 1 ? 'subscriber' : 'subscribers'}.` },
+      );
+      // The post now belongs under "Sent", or shows how far it got.
       list.reload();
     } catch (err) {
       setMessage({ kind: 'error', text: (err as Error).message });
@@ -511,7 +524,10 @@ function IssueList({
                       Published {issue.publishedAt ? formatDate(issue.publishedAt) : '—'}
                     </p>
                   </div>
-                  {issue.sentAt ? (
+                  {issue.recipients > 0 && issue.status !== 'sent' && (
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400">Sent to {issue.recipients} so far</p>
+                  )}
+                  {issue.status === 'sent' && issue.sentAt ? (
                     <p className="text-sm text-zinc-600 dark:text-zinc-400">
                       Sent {formatDate(issue.sentAt)} to {issue.recipients}
                     </p>
@@ -521,7 +537,7 @@ function IssueList({
                       disabled={busy !== null || activeSubscribers === 0}
                       onClick={() => void send(issue)}
                     >
-                      {busy === issue.postId ? 'Sending…' : 'Send to subscribers'}
+                      {busy === issue.postId ? 'Sending…' : issue.recipients > 0 ? 'Continue' : 'Send to subscribers'}
                     </Btn>
                   )}
                 </li>

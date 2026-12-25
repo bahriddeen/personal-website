@@ -54,7 +54,7 @@ in `DATABASE_URL`; skip `npm run db:up`.
 |---|---|
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build and server |
-| `npm test` | Unit tests (Vitest) |
+| `npm test` | Tests (Vitest). The ones that need a database use their own in Docker, and are skipped when it is not running |
 | `npm run lint` / `npm run typecheck` | ESLint and TypeScript checks |
 | `npm run db:up` / `npm run db:down` | Start or stop the local Postgres container |
 | `npm run db:generate` | Create a migration after changing `src/lib/db/schema.ts` |
@@ -124,7 +124,8 @@ Everything is done at `/admin` after signing in with GitHub.
   `/newsletter`; they confirm by email first (double opt-in), and every email has a one-click
   unsubscribe link. Without `RESEND_API_KEY`, production saves signups as waiting and Admin →
   Newsletter offers *Send confirmation emails* once email is set up; development prints emails
-  to the server log instead.
+  to the server log instead. If a send stops part-way (the email plan's daily limit, an outage),
+  the post or email shows how many people have it and a *Continue* button that mails only the rest.
 - **Booking** — the `/book` page: heading, intro, call length, your time zone, the days and
   start times you take calls, minimum notice, how far ahead, days off, and the address new
   requests are emailed to. Visitors see the times in their own zone and send a request; you

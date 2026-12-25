@@ -1,12 +1,10 @@
 /**
- * Whether an email stuck in "sending" was cut off. Free of server imports, so the admin
- * screens can use it too.
+ * Whether a send stuck in "sending" was cut off.
  *
- * Sending claims an email (draft → sending) before the first message goes out and marks it
- * "sent" after the last one. If the server stops in between (a timeout, a crash, a deploy),
- * nothing ever moves it on, and without a way out it could not be edited, deleted or sent again.
- * No send runs anywhere near this long, so an email that has been "sending" for longer was
- * interrupted and is treated as a draft again.
+ * Sending claims an email (draft → sending) before the first message goes out, saves its
+ * progress after every batch, and marks it "sent" after the last one. If the server stops in
+ * between (a timeout, a crash, a deploy), nothing moves it on. No single batch takes anywhere
+ * near this long, so one without progress for longer was interrupted and may be continued.
  */
 export const STALE_SENDING_MS = 15 * 60_000;
 
