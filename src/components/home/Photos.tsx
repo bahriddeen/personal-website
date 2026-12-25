@@ -18,7 +18,7 @@ export function Photos({ photos }: { photos: SitePhoto[] }) {
         Photos
       </h2>
       {/* With reduced motion the strip stands still, so it scrolls by hand instead. */}
-      <Marquee duration={tiles.length * 6} fadeAmount={10} className="motion-reduce:overflow-x-auto">
+      <Marquee duration={tiles.length * 6} fade={false} className="motion-reduce:overflow-x-auto">
         {tiles.map((photo, i) => (
           <div
             key={i}
