@@ -2,12 +2,14 @@
  * Builders for the machine-readable outputs: Markdown mirrors, llms.txt, RSS, sitemap,
  * robots.txt. Pure functions of their inputs so they are easy to test.
  */
-import type { PageContent, Post, PostSummary, Project, Talk } from '@/lib/db/queries';
+import type { PageContent, Post, PostSummary, Project, Section, Talk } from '@/lib/db/queries';
 import { KIND_LABELS, STAGE_LABELS } from '@/lib/projects';
 import { changedAt, escapeXml, isoDay } from '@/lib/format';
+import { CATEGORY_LABELS, GUIDES_PROMISE, postPath, sectionOf } from '@/lib/guides';
 import { SITE_URL, type SiteSettings } from '@/lib/site';
 
 const url = (path: string) => SITE_URL + path;
+const only = <P extends PostSummary>(posts: P[], section: Section) => posts.filter((p) => sectionOf(p) === section);
 const publishedDay = (p: PostSummary) => isoDay(p.publishedAt ?? p.createdAt);
 
 function latestDay(dates: string[]): string | undefined {
@@ -23,6 +25,7 @@ type FrontMatter = {
   mdPath: string;
   /** Left out when unknown. */
   lastUpdated?: string;
+  category?: string;
   tags?: string[];
 };
 
@@ -40,6 +43,7 @@ function frontMatter(fm: FrontMatter): string {
     'language: "en"',
   ];
   if (fm.lastUpdated) lines.push(`last_updated: "${fm.lastUpdated}"`);
+  if (fm.category) lines.push(`category: ${yamlString(fm.category)}`);
   if (fm.tags?.length) lines.push(`tags: [${fm.tags.map(yamlString).join(', ')}]`);
   lines.push('---', '', '');
   return lines.join('\n');
@@ -49,7 +53,7 @@ const SITEMAP_FOOTER = '\n\n## Sitemap\n\nSee the full [Markdown sitemap](/sitem
 
 function postLine(p: PostSummary, withDate: boolean): string {
   const date = withDate ? ` Published ${publishedDay(p)}.` : '';
-  return `- [${p.title}](/blogs/${p.slug}.md): ${p.description}${date}`;
+  return `- [${p.title}](${postPath(p)}.md): ${p.description}${date}`;
 }
 
 function projectLine(p: Project): string {
@@ -64,6 +68,7 @@ export function mdIndex(
   today: string,
   projects: Project[] = [],
 ): string {
+  const blog = only(posts, 'blogs');
   return (
     frontMatter({
       title: site.title,
@@ -83,12 +88,13 @@ export function mdIndex(
       '',
       '- [About](/about.md): Background, links, and profile.',
       '- [Blog](/blogs.md): Published writing.',
+      '- [Free Guides](/guides.md): Step-by-step guides.',
       '- [Talks](/talks.md): Talks, podcasts, and videos.',
       '',
       ...(projects.length ? ['## Projects', '', ...projects.map(projectLine), ''] : []),
       '## Recent Posts',
       '',
-      ...(posts.length ? posts.slice(0, 8).map((p) => postLine(p, false)) : ['No posts yet.']),
+      ...(blog.length ? blog.slice(0, 8).map((p) => postLine(p, false)) : ['No posts yet.']),
     ].join('\n') +
     SITEMAP_FOOTER
   );
@@ -115,6 +121,7 @@ export function mdAbout(site: SiteSettings, aboutMd: string, updatedAt: string |
       '## Site Content',
       '',
       '- [Blog](/blogs.md)',
+      '- [Free Guides](/guides.md)',
       '- [Talks](/talks.md)',
     ].join('\n') +
     SITEMAP_FOOTER
@@ -144,14 +151,35 @@ export function mdBlogs(site: SiteSettings, posts: PostSummary[], today: string)
   );
 }
 
+export function mdGuides(guides: PostSummary[], today: string): string {
+  return (
+    frontMatter({
+      title: 'Free Guides',
+      description: GUIDES_PROMISE,
+      path: '/guides',
+      mdPath: '/guides.md',
+      lastUpdated: latestDay(guides.map(changedAt)) ?? today,
+    }) +
+    [
+      '# Free Guides',
+      '',
+      GUIDES_PROMISE,
+      '',
+      ...(guides.length ? guides.map((g) => postLine(g, false)) : ['No guides yet.']),
+    ].join('\n') +
+    SITEMAP_FOOTER
+  );
+}
+
 export function mdPost(post: Post): string {
   return (
     frontMatter({
       title: post.title,
       description: post.description,
-      path: `/blogs/${post.slug}`,
-      mdPath: `/blogs/${post.slug}.md`,
+      path: postPath(post),
+      mdPath: `${postPath(post)}.md`,
       lastUpdated: isoDay(changedAt(post)),
+      category: post.guideCategory ? CATEGORY_LABELS[post.guideCategory] : undefined,
       tags: post.tags,
     }) + `# ${post.title}\n\n${post.contentMd.trim()}\n`
   );
@@ -186,6 +214,7 @@ export function mdTalks(site: SiteSettings, talks: Talk[], today: string): strin
 }
 
 export function mdSitemap(site: SiteSettings, posts: PostSummary[], today: string): string {
+  const [blog, guides] = [only(posts, 'blogs'), only(posts, 'guides')];
   return (
     frontMatter({
       title: 'Sitemap',
@@ -202,12 +231,14 @@ export function mdSitemap(site: SiteSettings, posts: PostSummary[], today: strin
       `- [${site.title}](/index.md): ${site.description}`,
       `- [About ${site.author}](/about.md): Background, links, and profile.`,
       `- [Blog](/blogs.md): Published articles by ${site.author}.`,
+      `- [Free Guides](/guides.md): Free guides by ${site.author}.`,
       `- [Talks](/talks.md): Talks, podcasts, and videos by ${site.author}.`,
       '',
       '## Blog Posts',
       '',
-      ...(posts.length ? posts.map((p) => postLine(p, false)) : ['No posts yet.']),
+      ...(blog.length ? blog.map((p) => postLine(p, false)) : ['No posts yet.']),
       '',
+      ...(guides.length ? ['## Free Guides', '', ...guides.map((p) => postLine(p, false)), ''] : []),
       '## Site-Level Agent Files',
       '',
       '- [llms.txt](/llms.txt): Curated machine-readable index for agents.',
@@ -220,28 +251,30 @@ export function mdSitemap(site: SiteSettings, posts: PostSummary[], today: strin
 /* ------------------------------------------------------------------ llms */
 
 export function llmsTxt(site: SiteSettings, posts: PostSummary[]): string {
+  const [blog, guides] = [only(posts, 'blogs'), only(posts, 'guides')];
+  const line = (p: PostSummary) => `- [${p.title}](${url(`${postPath(p)}.md`)}): ${p.description}`;
   return (
     [
       `# ${site.title}`,
       '',
       `> ${site.description}`,
       '',
-      'Use the Markdown endpoints when retrieving content for an AI assistant. Every public page and blog post is available by appending `.md` to its canonical URL.',
+      'Use the Markdown endpoints when retrieving content for an AI assistant. Every public page, blog post and guide is available by appending `.md` to its canonical URL.',
       '',
       '## Main Pages',
       '',
       `- [Home](${url('/index.md')}): Overview and recent posts.`,
       `- [About](${url('/about.md')}): Background, profile, and social links.`,
       `- [Blog](${url('/blogs.md')}): Index of published posts.`,
+      `- [Free Guides](${url('/guides.md')}): Index of free guides.`,
       `- [Talks](${url('/talks.md')}): Talks, podcasts, and videos.`,
       `- [Sitemap](${url('/sitemap.md')}): Markdown sitemap.`,
       '',
       '## Blog Posts',
       '',
-      ...(posts.length
-        ? posts.map((p) => `- [${p.title}](${url(`/blogs/${p.slug}.md`)}): ${p.description}`)
-        : ['No posts yet.']),
+      ...(blog.length ? blog.map(line) : ['No posts yet.']),
       '',
+      ...(guides.length ? ['## Free Guides', '', ...guides.map(line), ''] : []),
       '## Full Context',
       '',
       `- [llms-full.txt](${url('/llms-full.txt')}): Full Markdown content for all public pages and posts.`,
@@ -277,7 +310,7 @@ export function rssXml(site: SiteSettings, posts: PostSummary[], now: Date): str
   const items = posts
     .slice(0, 30)
     .map((p) => {
-      const link = url(`/blogs/${p.slug}`);
+      const link = url(postPath(p));
       return [
         '    <item>',
         `      <title>${escapeXml(p.title)}</title>`,
@@ -317,15 +350,16 @@ export function sitemapXml(posts: PostSummary[], aboutDay: string | null): strin
       `    <priority>${priority}</priority>`,
       '  </url>',
     ].join('\n');
-  const latest = latestDay(posts.map(changedAt));
+  const guides = only(posts, 'guides');
   const urls = [
-    entry('/', latest, 'weekly', '1.0'),
-    entry('/blogs', latest, 'weekly', '0.9'),
+    entry('/', latestDay(posts.map(changedAt)), 'weekly', '1.0'),
+    entry('/blogs', latestDay(only(posts, 'blogs').map(changedAt)), 'weekly', '0.9'),
+    ...(guides.length ? [entry('/guides', latestDay(guides.map(changedAt)), 'weekly', '0.9')] : []),
     entry('/about', aboutDay, 'monthly', '0.8'),
     entry('/talks', null, 'monthly', '0.8'),
     entry('/newsletter', null, 'yearly', '0.5'),
     entry('/book', null, 'monthly', '0.6'),
-    ...posts.map((p) => entry(`/blogs/${p.slug}`, isoDay(changedAt(p)), 'monthly', '0.7')),
+    ...posts.map((p) => entry(postPath(p), isoDay(changedAt(p)), 'monthly', '0.7')),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 }

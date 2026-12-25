@@ -7,12 +7,13 @@ import {
   XLogo,
 } from '@phosphor-icons/react';
 import Link from 'next/link';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Section } from '@/components/layout/Layout';
 import { FillImage } from '@/components/ui/FillImage';
 import { SupportBlock } from '@/components/ui/Social';
 import type { Post } from '@/lib/db/queries';
-import { formatDate, isoDay, readingTime } from '@/lib/format';
+import { changedAt, formatDate, isoDay, readingTime } from '@/lib/format';
+import { postPath, sectionOf } from '@/lib/guides';
 import { absoluteUrl, type SiteSettings } from '@/lib/site';
 
 function ReadingProgress() {
@@ -124,10 +125,14 @@ type PostViewProps = {
   site: SiteSettings;
   /** Draft preview from the admin: no share buttons, and a banner instead of the date. */
   draft?: boolean;
+  /** Only guides have these, see GuideParts.tsx: the category, and what follows the text. */
+  pill?: ReactNode;
+  after?: ReactNode;
 };
 
-export function PostView({ post, html, site, draft = false }: PostViewProps) {
+export function PostView({ post, html, site, draft = false, pill, after }: PostViewProps) {
   const minutes = readingTime(post.contentMd);
+  const category = post.guideCategory;
   return (
     <>
       <ReadingProgress />
@@ -157,7 +162,7 @@ export function PostView({ post, html, site, draft = false }: PostViewProps) {
               {/* Phones have no hover to reveal the arrow, so it shows from the start there,
                   with a taller hit area. */}
               <Link
-                href="/blogs"
+                href={`/${sectionOf(post)}`}
                 className="group -my-2.5 flex w-max items-center gap-1.5 rounded py-2.5 font-medium text-zinc-600 duration-300 ease-bounce active:text-zinc-900 dark:text-zinc-300 dark:active:text-white sm:-translate-x-5 sm:hover:translate-x-0"
               >
                 <ArrowLeft
@@ -166,16 +171,24 @@ export function PostView({ post, html, site, draft = false }: PostViewProps) {
                   aria-hidden="true"
                   className="duration-300 ease-bounce sm:-translate-x-4 sm:opacity-0 sm:group-hover:translate-x-0 sm:group-hover:opacity-100"
                 />
-                Back to blog
+                {category ? 'Back to guides' : 'Back to blog'}
               </Link>
             </div>
 
-            <h1 className="fade mb-4 mt-8 animate-fade text-balance text-[2rem] font-bold leading-[1.15] tracking-tight text-zinc-900 dark:text-zinc-100 sm:mt-[54px] sm:text-4xl sm:leading-10 sm:tracking-normal">
+            <h1 className="fade mb-4 mt-8 animate-fade text-balance text-[2rem] font-bold leading-[1.15] tracking-tight text-zinc-900 [overflow-wrap:anywhere] dark:text-zinc-100 sm:mt-[54px] sm:text-4xl sm:leading-10 sm:tracking-normal">
               {post.title}
             </h1>
 
-            {post.tags.length > 0 && (
-              <ul className="fade mb-4 flex animate-fade flex-wrap gap-2" aria-label="Tags">
+            {/* People often land on a guide from a search: say at once what they get. */}
+            {category && post.description && (
+              <p className="fade mb-5 animate-fade text-pretty text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+                {post.description}
+              </p>
+            )}
+
+            {(pill || post.tags.length > 0) && (
+              <ul className="fade mb-4 flex animate-fade flex-wrap items-center gap-2" aria-label="Tags">
+                {pill && <li>{pill}</li>}
                 {post.tags.map((tag) => (
                   <li
                     key={tag}
@@ -189,8 +202,24 @@ export function PostView({ post, html, site, draft = false }: PostViewProps) {
 
             <div className="fade flex animate-fadeMd flex-wrap items-center justify-between gap-x-4 gap-y-3">
               <p className="text-sm text-zinc-600 dark:text-zinc-300">
+                {category && (
+                  // A line of its own on phones, where all of it does not fit on one.
+                  <span className="max-sm:mb-1 max-sm:block">
+                    By{' '}
+                    <Link href="/about" className="underline underline-offset-2">
+                      {site.author}
+                    </Link>
+                    <span className="mx-2 max-sm:hidden" aria-hidden="true">
+                      ·
+                    </span>
+                  </span>
+                )}
                 {draft ? (
                   'Draft · Not published'
+                ) : category ? (
+                  <>
+                    Updated <time dateTime={isoDay(changedAt(post))}>{formatDate(changedAt(post))}</time>
+                  </>
                 ) : post.publishedAt ? (
                   <time dateTime={isoDay(post.publishedAt)}>{formatDate(post.publishedAt)}</time>
                 ) : null}
@@ -200,7 +229,7 @@ export function PostView({ post, html, site, draft = false }: PostViewProps) {
                 {minutes} min read
               </p>
               {!draft && (
-                <ShareButtons title={post.title} url={absoluteUrl(`/blogs/${post.slug}`)} />
+                <ShareButtons title={post.title} url={absoluteUrl(postPath(post))} />
               )}
             </div>
           </header>
@@ -211,6 +240,7 @@ export function PostView({ post, html, site, draft = false }: PostViewProps) {
             dangerouslySetInnerHTML={{ __html: html }}
           />
         </div>
+        {after}
         {!draft && <SupportBlock links={site.links} className="w-full sm:px-0" />}
       </Section>
     </>

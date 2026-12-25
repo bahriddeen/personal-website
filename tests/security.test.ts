@@ -89,7 +89,8 @@ describe('public pages', () => {
       (file) => file.endsWith('.tsx') && !file.startsWith('admin'),
     );
     expect(pages.length).toBeGreaterThan(8);
-    for (const file of pages)
+    // The blog and guide pages load their data in post-page.ts.
+    for (const file of [...pages, '../lib/post-page.ts'])
       expect(readFileSync(`src/pages/${file}`, 'utf8'), file).not.toMatch(/\bgetSettings\b/);
   });
 });

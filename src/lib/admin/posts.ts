@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { displayStatus, type Post, type PostInput } from '@/lib/db/queries';
+import { postPath, sectionOf } from '@/lib/guides';
 import type { postSchema } from './validation';
 
 /** Publishing without a date means "now". Drafts keep whatever date was entered. */
@@ -15,8 +16,8 @@ export function toPostInput(data: z.infer<typeof postSchema>): PostInput {
  * first readers would still get after the publish time.
  */
 export function pagesToRefresh(
-  ...versions: Array<Pick<Post, 'slug' | 'status' | 'publishedAt'>>
+  ...versions: Array<Pick<Post, 'slug' | 'guideCategory' | 'status' | 'publishedAt'>>
 ): string[] {
   const live = versions.filter((p) => displayStatus(p) === 'published');
-  return live.length === 0 ? [] : [...new Set(['/blogs', ...live.map((p) => `/blogs/${p.slug}`)])];
+  return [...new Set(live.flatMap((p) => [`/${sectionOf(p)}`, postPath(p)]))];
 }

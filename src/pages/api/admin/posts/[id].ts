@@ -1,6 +1,7 @@
 import { pagesToRefresh, toPostInput } from '@/lib/admin/posts';
 import { isUniqueViolation, parseBody, revalidate, routeId, withAdmin } from '@/lib/admin/server';
 import { postEditSchema } from '@/lib/admin/validation';
+import { postPath } from '@/lib/guides';
 import { deletePost, getPostById, isSlugTaken, updatePost } from '@/lib/db/queries';
 
 export default withAdmin({
@@ -13,7 +14,7 @@ export default withAdmin({
 
     const before = await getPostById(id);
     if (!before) return res.status(404).json({ error: 'This post no longer exists.' });
-    const taken = { error: `The slug "${data.slug}" is already used by another post.` };
+    const taken = { error: `The slug "${data.slug}" is already used by another post or guide.` };
     if (await isSlugTaken(data.slug, id)) return res.status(409).json(taken);
 
     let post;
@@ -44,7 +45,7 @@ export default withAdmin({
     // Earlier addresses of this post are cached as redirects; refresh them as well.
     await revalidate(res, [
       ...pagesToRefresh(deleted.post),
-      ...deleted.redirectedFrom.map((slug) => `/blogs/${slug}`),
+      ...deleted.redirectedFrom.map((slug) => postPath({ ...deleted.post, slug })),
     ]);
     return res.status(200).json({ ok: true });
   },

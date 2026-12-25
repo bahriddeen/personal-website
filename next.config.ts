@@ -20,13 +20,13 @@ const nextConfig: NextConfig = {
       beforeFiles: [
         // Markdown mirrors: every public page has a `.md` twin.
         { source: '/index.md', destination: '/api/md/index' },
-        { source: '/:path(about|blogs|talks|sitemap)\\.md', destination: '/api/md/:path' },
-        { source: '/blogs/:slug([^/]+)\\.md', destination: '/api/md/blogs/:slug' },
+        { source: '/:path(about|blogs|guides|talks|sitemap)\\.md', destination: '/api/md/:path' },
+        { source: '/:section(blogs|guides)/:slug([^/]+)\\.md', destination: '/api/md/:section/:slug' },
         // Content negotiation: the canonical URL answers with Markdown when asked for it.
         // (No user-agent sniffing; browsers always get HTML.)
         { source: '/', has: wantsMarkdown, destination: '/api/md/index' },
-        { source: '/:path(about|blogs|talks)', has: wantsMarkdown, destination: '/api/md/:path' },
-        { source: '/blogs/:slug([^/.]+)', has: wantsMarkdown, destination: '/api/md/blogs/:slug' },
+        { source: '/:path(about|blogs|guides|talks)', has: wantsMarkdown, destination: '/api/md/:path' },
+        { source: '/:section(blogs|guides)/:slug([^/.]+)', has: wantsMarkdown, destination: '/api/md/:section/:slug' },
         // Machine-readable files.
         { source: '/feed.xml', destination: '/api/feed' },
         { source: '/sitemap.xml', destination: '/api/sitemap' },

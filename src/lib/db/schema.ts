@@ -3,6 +3,8 @@ import { boolean, date, integer, jsonb, pgTable, serial, text, timestamp } from 
 import type { SiteSettings } from '@/lib/site';
 
 export const POST_STATUSES = ['draft', 'published'] as const;
+/** Stored with each guide: change a name in lib/guides.ts, never the key here. */
+export const GUIDE_CATEGORIES = ['setup', 'ai', 'coding', 'launch', 'career'] as const;
 export const TALK_TYPES = ['talk', 'podcast', 'video'] as const;
 export const SUBSCRIBER_STATUSES = ['pending', 'active', 'unsubscribed'] as const;
 export const PROJECT_KINDS = ['startup', 'product', 'open-source', 'side-project'] as const;
@@ -19,6 +21,8 @@ export const posts = pgTable('posts', {
     .array()
     .notNull()
     .default(sql`'{}'::text[]`),
+  /** Set: a free guide, shown under /guides. Null: a blog post. */
+  guideCategory: text('guide_category', { enum: GUIDE_CATEGORIES }),
   status: text('status', { enum: POST_STATUSES }).notNull().default('draft'),
   /** A published post with a future date is "scheduled". */
   publishedAt: timestamp('published_at', { withTimezone: true, mode: 'date' }),

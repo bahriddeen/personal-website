@@ -4,6 +4,7 @@ import {
   formatDate,
   isValidSlug,
   isoDay,
+  matchesWords,
   readingTime,
   slugify,
   youtubeId,
@@ -92,6 +93,16 @@ describe('youtubeId', () => {
     expect(youtubeId('https://example.com/watch?v=aqz-KE-bpKQ')).toBeNull();
     expect(youtubeId('https://www.youtube.com/watch?v=short')).toBeNull();
     expect(youtubeId('not a url')).toBeNull();
+  });
+});
+
+describe('matchesWords (⌘K and the guides page)', () => {
+  it('needs every typed word, in any order and any case, also half typed', () => {
+    const text = 'Back up a Neon Postgres database for free Setup';
+    expect(matchesWords('  postgres BACK ', text)).toBe(true);
+    expect(matchesWords('datab', text)).toBe(true);
+    expect(matchesWords('postgres mysql', text)).toBe(false);
+    expect(matchesWords('   ', text)).toBe(true);
   });
 });
 

@@ -3,9 +3,11 @@ import { and, asc, count, desc, eq, gt, ilike, isNull, lt, or, sql } from 'drizz
 import { clampPage, containsPattern, type ListPage, type ListQuery } from '@/lib/admin/paging';
 import { STALE_SENDING_MS } from '@/lib/campaign-state';
 import { getDb } from '@/lib/db/client';
+import type { Post } from '@/lib/db/queries';
 import { newsletterIssues, posts, subscribers } from '@/lib/db/schema';
 import { EmailRefused, MAX_BATCH, emailConfigured, escapeHtml, sendEmails, type EmailMessage } from '@/lib/email';
 import { emailExcerpt, renderEmailMarkdown } from '@/lib/email-markdown';
+import { postPath } from '@/lib/guides';
 import { SITE_URL, absoluteUrl } from '@/lib/site';
 
 /** A pending address gets at most one confirmation email per window. */
@@ -78,7 +80,8 @@ export const FULL_POST_MAX_WORDS = 1000;
 export type IssuePost = {
   title: string;
   description: string;
-  slug: string;
+  /** Address on the site, e.g. /blogs/my-post. */
+  path: string;
   /** What goes in the email, as Markdown (the plain-text part) and rendered (see preparePost). */
   bodyMd: string;
   bodyHtml: string;
@@ -87,17 +90,14 @@ export type IssuePost = {
 };
 
 /** Renders a post for email once, before it is sent to each subscriber. */
-export async function preparePost(post: {
-  title: string;
-  description: string;
-  slug: string;
-  contentMd: string;
-}): Promise<IssuePost> {
+export async function preparePost(
+  post: Pick<Post, 'title' | 'description' | 'slug' | 'guideCategory' | 'contentMd'>,
+): Promise<IssuePost> {
   const { markdown, truncated } = emailExcerpt(post.contentMd, FULL_POST_MAX_WORDS);
   return {
     title: post.title,
     description: post.description,
-    slug: post.slug,
+    path: postPath(post),
     bodyMd: markdown,
     bodyHtml: await renderEmailMarkdown(markdown),
     truncated,
@@ -105,7 +105,7 @@ export async function preparePost(post: {
 }
 
 export function postEmail(siteTitle: string, to: string, token: string, post: IssuePost): EmailMessage {
-  const url = absoluteUrl(`/blogs/${post.slug}`);
+  const url = absoluteUrl(post.path);
   const host = new URL(SITE_URL).host;
   const unsubscribe = unsubscribePageUrl(token);
   const more = post.truncated

@@ -1,12 +1,13 @@
-import { Article, MagnifyingGlass, PresentationChart } from '@phosphor-icons/react';
+import { Article, BookOpen, MagnifyingGlass, PresentationChart } from '@phosphor-icons/react';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/cn';
+import { matchesWords } from '@/lib/format';
 
 export type SearchItem = {
   id: string;
-  type: 'blog' | 'talk';
+  type: 'blog' | 'guide' | 'talk';
   title: string;
   description: string;
   url: string;
@@ -15,13 +16,14 @@ export type SearchItem = {
 
 const GROUPS: Array<{ type: SearchItem['type']; label: string }> = [
   { type: 'blog', label: 'Blog Posts' },
+  { type: 'guide', label: 'Free Guides' },
   { type: 'talk', label: 'Talks' },
 ];
 
 const kbd =
   'rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400';
 
-/** ⌘K / Ctrl+K search over posts and talks. The index is fetched the first time it opens. */
+/** ⌘K / Ctrl+K search over posts, guides and talks. The index is fetched the first time it opens. */
 export function CommandPalette() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -92,13 +94,8 @@ export function CommandPalette() {
   }, [open, items, failed]);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q || !items) return [];
-    const terms = q.split(/\s+/);
-    return items.filter((item) => {
-      const haystack = `${item.title} ${item.description} ${item.tags.join(' ')}`.toLowerCase();
-      return terms.every((t) => haystack.includes(t));
-    });
+    if (!query.trim() || !items) return [];
+    return items.filter((item) => matchesWords(query, `${item.title} ${item.description} ${item.tags.join(' ')}`));
   }, [query, items]);
 
   // Flat order used for arrow-key navigation: groups in display order.
@@ -143,8 +140,8 @@ export function CommandPalette() {
               aria-expanded={ordered.length > 0}
               aria-controls="search-results"
               aria-activedescendant={ordered[active] ? `search-${ordered[active].id}` : undefined}
-              aria-label="Search posts and talks"
-              placeholder="Search posts and talks..."
+              aria-label="Search posts, guides and talks"
+              placeholder="Search posts, guides and talks..."
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -195,7 +192,7 @@ export function CommandPalette() {
                     {groupItems.map((item) => {
                       const index = ordered.indexOf(item);
                       const selected = index === active;
-                      const IconComponent = item.type === 'blog' ? Article : PresentationChart;
+                      const IconComponent = { blog: Article, guide: BookOpen, talk: PresentationChart }[item.type];
                       return (
                         <button
                           key={item.id}
@@ -214,9 +211,11 @@ export function CommandPalette() {
                           <span
                             className={cn(
                               'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                              item.type === 'blog'
-                                ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300'
-                                : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300',
+                              {
+                                blog: 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300',
+                                guide: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+                                talk: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300',
+                              }[item.type],
                             )}
                           >
                             <IconComponent size={16} weight="bold" aria-hidden="true" />

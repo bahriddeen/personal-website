@@ -54,6 +54,12 @@ export function wordCount(markdown: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
 
+/** Whether every typed word appears in the text, in any order. Nothing typed matches everything. */
+export function matchesWords(query: string, text: string): boolean {
+  const haystack = text.toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((word) => haystack.includes(word));
+}
+
 /** Reading time in whole minutes at 200 words per minute, minimum 1. */
 export function readingTime(markdown: string): number {
   return Math.max(1, Math.ceil(wordCount(markdown) / 200));

@@ -79,7 +79,7 @@ export function Seo({
       <link
         rel="alternate"
         type="application/rss+xml"
-        title={`${site.title} — Blog`}
+        title={site.title}
         href="/feed.xml"
       />
       {jsonLd && (

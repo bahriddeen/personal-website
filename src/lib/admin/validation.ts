@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { UPLOAD_MARKER } from '@/lib/admin/markdown-edit';
-import { POST_STATUSES, PROJECT_KINDS, PROJECT_STAGES, TALK_TYPES } from '@/lib/db/schema';
+import { GUIDE_CATEGORIES, POST_STATUSES, PROJECT_KINDS, PROJECT_STAGES, TALK_TYPES } from '@/lib/db/schema';
 import { isValidSlug } from '@/lib/format';
 import { MAX_PHOTOS } from '@/lib/site';
 import { DURATIONS, MESSAGE_MAX, MESSAGE_MIN, SLOT_CHOICES, isTimeZone } from '@/lib/booking';
@@ -70,6 +70,8 @@ export const postSchema = z.object({
     .array(z.string().trim().min(1).max(40))
     .max(12)
     .transform((tags) => [...new Set(tags)]),
+  /** Missing in a save from an editor opened before guides existed: that was a blog post. */
+  guideCategory: z.enum(GUIDE_CATEGORIES).nullable().default(null),
   status: z.enum(POST_STATUSES),
   publishedAt: z
     .union([z.string(), z.null()])

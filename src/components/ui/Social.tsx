@@ -150,7 +150,7 @@ export function SupportBlock({ links, className }: { links: SocialLink[]; classN
         Want more like this?
       </h2>
       <p className="mb-5 text-center text-gray-600 dark:text-gray-300">
-        Get new posts by email. No spam, unsubscribe any time.
+        Get new posts and guides by email. No spam, unsubscribe any time.
       </p>
       <SubscribeForm className="mx-auto mb-8 max-w-md" />
       <div className={cn('flex flex-col items-center justify-center gap-6 md:flex-row', cards.length === 0 && 'hidden')}>

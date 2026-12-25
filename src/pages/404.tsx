@@ -15,6 +15,7 @@ export const getStaticProps: GetStaticProps<Props> = async () => ({
 
 const QUICK_LINKS = [
   { href: '/blogs', emoji: '📝', label: 'Blog Posts' },
+  { href: '/guides', emoji: '📘', label: 'Free Guides' },
   { href: '/talks', emoji: '🎙️', label: 'Talks' },
   { href: '/about', emoji: '👋', label: 'About Me' },
   { href: '/feed.xml', emoji: '📡', label: 'RSS Feed' },
@@ -59,7 +60,7 @@ export default function NotFoundPage({ site }: Props) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="flex items-center gap-2 rounded-xl bg-zinc-50 px-4 py-3 text-zinc-700 transition-all hover:scale-105 hover:bg-zinc-100 dark:bg-zinc-800/50 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  className="flex items-center gap-2 rounded-xl bg-zinc-50 px-4 py-3 last:odd:col-span-2 last:odd:justify-center text-zinc-700 transition-all hover:scale-105 hover:bg-zinc-100 dark:bg-zinc-800/50 dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
                   <span className="text-xl" aria-hidden="true">
                     {item.emoji}

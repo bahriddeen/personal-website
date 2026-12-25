@@ -20,7 +20,7 @@ describe('newsletter emails', () => {
       'Site',
       'a@b.co',
       'tok_2',
-      await preparePost({ title: '<script>x</script> & more', description: 'Desc "quoted"', slug: 'hello', contentMd: 'Hi' }),
+      await preparePost({ title: '<script>x</script> & more', description: 'Desc "quoted"', slug: 'hello', guideCategory: null, contentMd: 'Hi' }),
     );
     expect(m.subject).toBe('<script>x</script> & more');
     expect(m.html).not.toContain('<script>');
@@ -39,7 +39,7 @@ describe('post emails', () => {
 
   it('sends a short post whole, with a quiet link to the site', async () => {
     const m = postEmail('Site', 'a@b.co', 't', await preparePost({
-      title: 'T', description: 'Preview line', slug: 's', contentMd: 'First line\n\n**Bold** end',
+      title: 'T', description: 'Preview line', slug: 's', guideCategory: null, contentMd: 'First line\n\n**Bold** end',
     }));
     expect(m.html).toContain('<strong');
     expect(m.html).toContain('Bold');
@@ -57,7 +57,7 @@ describe('post emails', () => {
     // The code block is whole, and the cut lands on a block boundary.
     expect(markdown.endsWith('```')).toBe(true);
     expect(markdown).not.toContain('beta');
-    const m = postEmail('Site', 'a@b.co', 't', await preparePost({ title: 'T', description: '', slug: 's', contentMd: md }));
+    const m = postEmail('Site', 'a@b.co', 't', await preparePost({ title: 'T', description: '', slug: 's', guideCategory: null, contentMd: md }));
     expect(m.html).toContain('Continue reading on localhost:3000');
     expect(m.text).toContain('Continue reading: http://localhost:3000/blogs/s');
   });

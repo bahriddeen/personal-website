@@ -6,6 +6,7 @@ import { SupportBlock } from '@/components/ui/Social';
 import { cn } from '@/lib/cn';
 import { getPublicSettings, listPublicPosts, type PostSummary } from '@/lib/db/queries';
 import { formatDate, isoDay } from '@/lib/format';
+import { postPath } from '@/lib/guides';
 import type { SiteSettings } from '@/lib/site';
 
 type Props = {
@@ -14,7 +15,7 @@ type Props = {
 };
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
-  const [site, posts] = await Promise.all([getPublicSettings(), listPublicPosts()]);
+  const [site, posts] = await Promise.all([getPublicSettings(), listPublicPosts('blogs')]);
   return { props: { site, posts }, revalidate: 300 };
 };
 
@@ -61,7 +62,7 @@ export default function BlogsPage({ site, posts }: Props) {
                   className="w-full border-b border-zinc-200 dark:border-zinc-700 sm:mb-6 sm:py-2"
                 >
                   <Link
-                    href={`/blogs/${post.slug}`}
+                    href={postPath(post)}
                     className="flex w-full flex-col gap-1 rounded py-4 transition-colors duration-200 ease-out hover:text-zinc-600 active:text-zinc-500 dark:text-zinc-300 dark:hover:text-white sm:flex-row sm:items-baseline sm:justify-between sm:gap-4 sm:py-0"
                   >
                     <span className="text-pretty font-medium sm:text-balance">{post.title}</span>

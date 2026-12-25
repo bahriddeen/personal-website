@@ -12,7 +12,7 @@ export default withAdmin({
   POST: async (req, res) => {
     const data = parseBody(postSchema, req, res);
     if (!data) return;
-    const taken = { error: `The slug "${data.slug}" is already used by another post.` };
+    const taken = { error: `The slug "${data.slug}" is already used by another post or guide.` };
     if (await isSlugTaken(data.slug)) return res.status(409).json(taken);
     let post;
     try {

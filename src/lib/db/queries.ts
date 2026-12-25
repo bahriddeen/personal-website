@@ -1,12 +1,14 @@
-import { and, asc, count, desc, eq, gt, ilike, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { clampPage, containsPattern, type ListPage, type ListQuery } from '@/lib/admin/paging';
+import { postPath } from '@/lib/guides';
 import { withDefaults, type SiteSettings } from '@/lib/site';
 import { getDb } from './client';
-import { pages, posts, projects, redirects, settings, talks, type PROJECT_KINDS, type PROJECT_STAGES } from './schema';
+import { pages, posts, projects, redirects, settings, talks, type GUIDE_CATEGORIES, type PROJECT_KINDS, type PROJECT_STAGES } from './schema';
 
 /* ------------------------------------------------------------------ types */
 
 export type PostStatus = 'draft' | 'published';
+export type GuideCategory = (typeof GUIDE_CATEGORIES)[number];
 export type TalkType = 'talk' | 'podcast' | 'video';
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
 export type ProjectStage = (typeof PROJECT_STAGES)[number];
@@ -19,6 +21,8 @@ export type PostSummary = {
   description: string;
   coverUrl: string | null;
   tags: string[];
+  /** Null for a blog post. */
+  guideCategory: GuideCategory | null;
   status: PostStatus;
   publishedAt: string | null;
   createdAt: string;
@@ -45,6 +49,7 @@ export type PostInput = {
   contentMd: string;
   coverUrl: string | null;
   tags: string[];
+  guideCategory: GuideCategory | null;
   status: PostStatus;
   publishedAt: Date | null;
 };
@@ -78,6 +83,7 @@ function toPost(row: PostRow): Post {
     contentMd: row.contentMd,
     coverUrl: row.coverUrl,
     tags: row.tags ?? [],
+    guideCategory: row.guideCategory,
     status: row.status,
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
@@ -107,6 +113,10 @@ function toTalk(row: typeof talks.$inferSelect): Talk {
 /** A post is public once it is published and its publish time has passed. */
 const isPublic = and(eq(posts.status, 'published'), lte(posts.publishedAt, sql`now()`));
 
+export type Section = 'blogs' | 'guides';
+const inSection = (section: Section | 'all') =>
+  section === 'all' ? undefined : section === 'guides' ? isNotNull(posts.guideCategory) : isNull(posts.guideCategory);
+
 /** "scheduled" is derived: published with a publish time still in the future. */
 export function displayStatus(p: Pick<PostSummary, 'status' | 'publishedAt'>) {
   if (p.status === 'draft') return 'draft' as const;
@@ -116,13 +126,13 @@ export function displayStatus(p: Pick<PostSummary, 'status' | 'publishedAt'>) {
 
 /* ------------------------------------------------------------------ posts */
 
-export async function listPublicPosts(): Promise<PostSummary[]> {
-  const rows = await getDb().select().from(posts).where(isPublic).orderBy(desc(posts.publishedAt));
+export async function listPublicPosts(section: Section | 'all'): Promise<PostSummary[]> {
+  const rows = await getDb().select().from(posts).where(and(isPublic, inSection(section))).orderBy(desc(posts.publishedAt));
   return rows.map(toSummary);
 }
 
-export async function listPublicPostsWithContent(): Promise<Post[]> {
-  const rows = await getDb().select().from(posts).where(isPublic).orderBy(desc(posts.publishedAt));
+export async function listPublicPostsWithContent(section: Section | 'all'): Promise<Post[]> {
+  const rows = await getDb().select().from(posts).where(and(isPublic, inSection(section))).orderBy(desc(posts.publishedAt));
   return rows.map(toPost);
 }
 
@@ -137,7 +147,7 @@ export async function getPublicPost(slug: string): Promise<Post | null> {
 
 /* Admin posts list: paged and searchable, so it stays quick however many posts there are. */
 
-export const POST_FILTERS = ['all', 'draft', 'scheduled', 'published'] as const;
+export const POST_FILTERS = ['all', 'draft', 'scheduled', 'published', 'guide'] as const;
 export type PostFilter = (typeof POST_FILTERS)[number];
 export type PostState = ReturnType<typeof displayStatus>;
 export type AdminPostRow = PostSummary & { state: PostState };
@@ -150,6 +160,7 @@ function postFilter(filter: PostFilter) {
   if (filter === 'draft') return eq(posts.status, 'draft');
   if (filter === 'scheduled') return isScheduled;
   if (filter === 'published') return isLive;
+  if (filter === 'guide') return inSection('guides');
   return undefined;
 }
 
@@ -169,6 +180,7 @@ export async function listPostPage(query: ListQuery<PostFilter>): Promise<ListPa
         draft: sql<number>`(count(*) filter (where ${eq(posts.status, 'draft')}))::int`,
         scheduled: sql<number>`(count(*) filter (where ${isScheduled}))::int`,
         published: sql<number>`(count(*) filter (where ${isLive}))::int`,
+        guide: sql<number>`(count(${posts.guideCategory}))::int`,
       })
       .from(posts),
   ]);
@@ -258,15 +270,15 @@ export async function deletePost(id: number): Promise<{ post: Post; redirectedFr
   });
 }
 
-/** Where an old post address moved to. Only for a public post: a draft's address stays private. */
+/** Path an old post address moved to. Only for a public post: a draft's address stays private. */
 export async function getRedirect(fromSlug: string): Promise<string | null> {
   const [row] = await getDb()
-    .select({ toSlug: redirects.toSlug })
+    .select({ slug: posts.slug, guideCategory: posts.guideCategory })
     .from(redirects)
     .innerJoin(posts, eq(posts.slug, redirects.toSlug))
     .where(and(eq(redirects.fromSlug, fromSlug), isPublic))
     .limit(1);
-  return row?.toSlug ?? null;
+  return row ? postPath(row) : null;
 }
 
 /* ------------------------------------------------------------------ talks */

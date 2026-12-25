@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn';
 const NAV_LINKS: Array<{ href: string; label: string }> = [
   { href: '/blogs', label: 'Blog' },
   { href: '/about', label: 'About Me' },
+  { href: '/guides', label: 'Free Guides' },
   { href: '/talks', label: 'Talks' },
   { href: '/book', label: 'Book a Call' },
 ];
@@ -247,7 +248,7 @@ export function Header({
 }) {
   return (
     <header className="relative z-10 mt-6 flex w-full items-center justify-center px-6 text-zinc-700 sm:mt-16">
-      <div className="flex w-full max-w-[640px] items-center justify-between gap-2 lg:max-w-[880px]">
+      <div className="flex w-full max-w-[640px] items-center justify-between gap-2 lg:max-w-[960px]">
         <ProfileCard name={title} headline={headline} avatarUrl={avatarUrl} />
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <DesktopNav />

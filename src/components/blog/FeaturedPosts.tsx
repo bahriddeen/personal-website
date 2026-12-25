@@ -5,6 +5,7 @@ import { FillImage } from '@/components/ui/FillImage';
 import { cn } from '@/lib/cn';
 import type { PostSummary } from '@/lib/db/queries';
 import { formatDate, isoDay } from '@/lib/format';
+import { postPath } from '@/lib/guides';
 
 /**
  * Tilt for a card, between -20° and 20°. Derived from the post id rather than
@@ -33,7 +34,7 @@ function PostCard({
   const lead = index === 0;
   return (
     <Link
-      href={`/blogs/${post.slug}`}
+      href={postPath(post)}
       onMouseEnter={onActivate}
       onFocus={onActivate}
       aria-label={post.title}
@@ -144,7 +145,7 @@ export function FeaturedPosts({ posts }: { posts: PostSummary[] }) {
           <p className={label}>Description</p>
           <p className={cn(value, 'min-h-32 text-pretty')}>{current.description}</p>
           <Link
-            href={`/blogs/${current.slug}`}
+            href={postPath(current)}
             aria-label={`Read this post: ${current.title}`}
             className="group flex w-max items-center justify-center gap-2.5 rounded-2xl bg-white px-4 py-2.5 text-sm font-[550] text-zinc-700 active:scale-95 dark:bg-zinc-800 dark:text-zinc-200 sm:transition-transform"
           >

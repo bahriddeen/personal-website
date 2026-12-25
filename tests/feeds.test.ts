@@ -15,6 +15,7 @@ const post: Post = {
   contentMd: '## Intro\n\nBody text.\n',
   coverUrl: null,
   tags: ['One', 'Two'],
+  guideCategory: null,
   status: 'published',
   publishedAt: '2026-03-26T09:00:00.000Z',
   createdAt: '2026-03-20T09:00:00.000Z',
@@ -80,7 +81,8 @@ describe('RSS and sitemap', () => {
   it('gives no last-modified day it does not know', () => {
     const lastmod = (xml: string, path: string) =>
       xml.split('<url>').find((u) => u.includes(`<loc>http://localhost:3000${path}</loc>`))!.match(/<lastmod>(.*)<\/lastmod>/)?.[1];
-    expect(sitemapXml([], null)).not.toContain('<lastmod>');
+    const never = sitemapXml([], null);
+    expect(never).not.toContain('<lastmod>');
     const saved = sitemapXml([], '2026-01-01');
     expect(lastmod(saved, '/about')).toBe('2026-01-01');
     expect(lastmod(saved, '/talks')).toBeUndefined();

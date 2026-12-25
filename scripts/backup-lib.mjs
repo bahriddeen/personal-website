@@ -72,6 +72,7 @@ export function postMarkdown(p) {
     `title: ${yamlString(p.title)}`,
     `slug: ${yamlString(p.slug)}`,
     `description: ${yamlString(p.description)}`,
+    `guide_category: ${yamlString(p.guide_category)}`,
     `status: ${yamlString(p.status)}`,
     `published_at: ${yamlString(p.published_at)}`,
     `updated_at: ${yamlString(p.updated_at)}`,

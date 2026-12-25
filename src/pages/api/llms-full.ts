@@ -6,7 +6,7 @@ import { isoDay } from '@/lib/format';
 export default textEndpoint('text/plain; charset=utf-8', async () => {
   const [site, posts, talks, about, projects] = await Promise.all([
     getSettings(),
-    listPublicPostsWithContent(),
+    listPublicPostsWithContent('all'),
     listTalks(),
     getPage('about'),
     listPublishedProjects(),
