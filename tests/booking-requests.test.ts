@@ -1,15 +1,40 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { defaultBooking } from '@/lib/booking';
+import { setRequestStatus } from '@/lib/booking-requests';
 import { getDb } from '@/lib/db/client';
 import { getPublicSettings, getSettings, saveSettings } from '@/lib/db/queries';
+import { bookingRequests } from '@/lib/db/schema';
 import { defaultSettings } from '@/lib/site';
 import { freshDatabase } from './db';
 
 const up = await freshDatabase('booking_requests');
 
+const request = (over: Partial<typeof bookingRequests.$inferInsert> = {}) => ({
+  name: 'Ann',
+  email: 'ann@example.com',
+  startsAt: new Date('2999-01-04T10:00:00Z'),
+  durationMinutes: 45,
+  message: 'Hello',
+  ...over,
+});
+
 describe.skipIf(!up)('booking requests', () => {
   beforeEach(() => getDb().execute(sql`truncate booking_requests, rate_limits, settings restart identity`));
+
+  it('accepts only one of two overlapping calls, even at the same moment', async () => {
+    for (let round = 0; round < 5; round++) {
+      const rows = await getDb()
+        .insert(bookingRequests)
+        .values([request(), request({ startsAt: new Date('2999-01-04T10:30:00Z') })])
+        .returning();
+      const results = await Promise.all(rows.map((r) => setRequestStatus(r.id, 'accepted')));
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      const accepted = await getDb().select().from(bookingRequests).where(eq(bookingRequests.status, 'accepted'));
+      expect(accepted).toHaveLength(1);
+      await getDb().delete(bookingRequests);
+    }
+  });
 
   it('keeps the address requests are emailed to out of public settings', async () => {
     await saveSettings({ ...defaultSettings, booking: { ...defaultBooking, notifyEmail: 'owner@example.com' } });

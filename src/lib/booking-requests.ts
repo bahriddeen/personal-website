@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, lt, ne } from 'drizzle-orm';
+import { and, count, desc, eq, gt, lt, ne, sql } from 'drizzle-orm';
 import { availableSlots, callsOverlap, formatSlot, isAvailableSlot, type TakenCall } from '@/lib/booking';
 import { getDb } from '@/lib/db/client';
 import { BOOKING_STATUSES, bookingRequests } from '@/lib/db/schema';
@@ -143,43 +143,46 @@ export async function listRequests(limit = 200): Promise<BookingRequestRow[]> {
 export type StatusResult = { ok: true } | { ok: false; status: 404 | 409; error: string };
 
 export async function setRequestStatus(id: number, status: BookingStatus): Promise<StatusResult> {
-  const db = getDb();
-  const [row] = await db.select().from(bookingRequests).where(eq(bookingRequests.id, id)).limit(1);
-  if (!row) return { ok: false, status: 404, error: 'That request no longer exists.' };
-  if (status === 'accepted') {
-    // Any accepted call that shares time with this one, not only one at the same start.
-    const start = row.startsAt.getTime();
-    const nearby = await db
-      .select({
-        name: bookingRequests.name,
-        startsAt: bookingRequests.startsAt,
-        durationMinutes: bookingRequests.durationMinutes,
-      })
-      .from(bookingRequests)
-      .where(
-        and(
-          eq(bookingRequests.status, 'accepted'),
-          ne(bookingRequests.id, id),
-          gt(bookingRequests.startsAt, new Date(start - LOOKBACK_MS)),
-          lt(bookingRequests.startsAt, new Date(start + LOOKBACK_MS)),
-        ),
+  return getDb().transaction(async (tx) => {
+    // Looking for a clash and accepting are two steps; with this lock two accepts take turns.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('booking.accept'))`);
+    const [row] = await tx.select().from(bookingRequests).where(eq(bookingRequests.id, id)).limit(1);
+    if (!row) return { ok: false, status: 404, error: 'That request no longer exists.' };
+    if (status === 'accepted') {
+      // Any accepted call that shares time with this one, not only one at the same start.
+      const start = row.startsAt.getTime();
+      const nearby = await tx
+        .select({
+          name: bookingRequests.name,
+          startsAt: bookingRequests.startsAt,
+          durationMinutes: bookingRequests.durationMinutes,
+        })
+        .from(bookingRequests)
+        .where(
+          and(
+            eq(bookingRequests.status, 'accepted'),
+            ne(bookingRequests.id, id),
+            gt(bookingRequests.startsAt, new Date(start - LOOKBACK_MS)),
+            lt(bookingRequests.startsAt, new Date(start + LOOKBACK_MS)),
+          ),
+        );
+      const clash = nearby.find((o) =>
+        callsOverlap(start, row.durationMinutes, o.startsAt.getTime(), o.durationMinutes),
       );
-    const clash = nearby.find((o) =>
-      callsOverlap(start, row.durationMinutes, o.startsAt.getTime(), o.durationMinutes),
-    );
-    if (clash) {
-      const same = clash.startsAt.getTime() === start;
-      return {
-        ok: false,
-        status: 409,
-        error: same
-          ? `You already accepted ${clash.name} for that time.`
-          : `You already accepted ${clash.name} for a call that overlaps this one.`,
-      };
+      if (clash) {
+        const same = clash.startsAt.getTime() === start;
+        return {
+          ok: false,
+          status: 409,
+          error: same
+            ? `You already accepted ${clash.name} for that time.`
+            : `You already accepted ${clash.name} for a call that overlaps this one.`,
+        };
+      }
     }
-  }
-  await db.update(bookingRequests).set({ status }).where(eq(bookingRequests.id, id));
-  return { ok: true };
+    await tx.update(bookingRequests).set({ status }).where(eq(bookingRequests.id, id));
+    return { ok: true };
+  });
 }
 
 export async function deleteRequest(id: number): Promise<void> {
