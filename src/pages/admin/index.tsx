@@ -10,6 +10,7 @@ import { usePagedList } from '@/lib/admin/use-paged-list';
 import { cn } from '@/lib/cn';
 import { listPostPage, POST_FILTERS, type AdminPostRow, type PostFilter, type PostState } from '@/lib/db/queries';
 import { formatDate } from '@/lib/format';
+import { postPath } from '@/lib/guides';
 
 type Props = { posts: ListPage<AdminPostRow, PostFilter> };
 
@@ -30,6 +31,7 @@ const FILTERS: ReadonlyArray<readonly [PostFilter, string]> = [
   ['draft', 'Drafts'],
   ['scheduled', 'Scheduled'],
   ['published', 'Published'],
+  ['guide', 'Guides'],
 ];
 
 export default function AdminPostsPage({ posts }: Props) {
@@ -50,12 +52,20 @@ export default function AdminPostsPage({ posts }: Props) {
     <AdminShell title="Posts" wide>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Posts</h1>
-        <Link
-          href="/admin/posts/new"
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
-        >
-          New post
-        </Link>
+        <div className="flex gap-2">
+          <Link
+            href="/admin/posts/new?guide"
+            className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+          >
+            New guide
+          </Link>
+          <Link
+            href="/admin/posts/new"
+            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+          >
+            New post
+          </Link>
+        </div>
       </div>
 
       {data.counts.all === 0 ? (
@@ -106,7 +116,7 @@ export default function AdminPostsPage({ posts }: Props) {
                         >
                           {post.title}
                         </Link>
-                        <div className="break-all text-xs text-zinc-500 dark:text-zinc-400">/blogs/{post.slug}</div>
+                        <div className="break-all text-xs text-zinc-500 dark:text-zinc-400">{postPath(post)}</div>
                         <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 sm:hidden">
                           {post.publishedAt ? formatDate(post.publishedAt) : 'No publish date'}
                           {' · edited '}

@@ -6,14 +6,17 @@ import { useLocalBackup } from '@/lib/admin/use-local-backup';
 import { useSaveShortcut } from '@/lib/admin/use-save-shortcut';
 import { useUnsavedChangesWarning } from '@/lib/admin/use-unsaved-changes';
 import { cn } from '@/lib/cn';
-import type { Post, PostStatus } from '@/lib/db/queries';
+import type { GuideCategory, Post, PostInput, PostStatus } from '@/lib/db/queries';
 import { isValidSlug, slugify } from '@/lib/format';
+import { CATEGORIES, CATEGORY_LABELS, postPath } from '@/lib/guides';
 import { Btn, Field, Notice, inputClass, type Message } from './AdminShell';
 import { MarkdownEditor } from './MarkdownEditor';
 
 type Form = {
   title: string;
   slug: string;
+  /** Empty for a blog post. */
+  guideCategory: GuideCategory | '';
   description: string;
   tags: string;
   coverUrl: string;
@@ -22,10 +25,11 @@ type Form = {
   publishAt: string;
 };
 
-function formFrom(post: Post | null): Form {
+function formFrom(post: Post | null, guide = false): Form {
   return {
     title: post?.title ?? '',
     slug: post?.slug ?? '',
+    guideCategory: post?.guideCategory ?? (guide ? CATEGORIES[0] : ''),
     description: post?.description ?? '',
     tags: post?.tags.join(', ') ?? '',
     coverUrl: post?.coverUrl ?? '',
@@ -41,6 +45,7 @@ function formFromBackup(base: Form, stored: unknown): Form {
   return {
     title: pick('title'),
     slug: pick('slug'),
+    guideCategory: pick('guideCategory') as Form['guideCategory'],
     description: pick('description'),
     tags: pick('tags'),
     coverUrl: pick('coverUrl'),
@@ -56,11 +61,11 @@ const whenLabel = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Create or edit a post. Rendered client-side only (it deals in local time). */
-export default function PostEditor({ initial }: { initial: Post | null }) {
+export default function PostEditor({ initial, guide = false }: { initial: Post | null; guide?: boolean }) {
   const router = useRouter();
   const [post, setPost] = useState<Post | null>(initial);
-  const [form, setForm] = useState<Form>(() => formFrom(initial));
-  const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(formFrom(initial)));
+  const [form, setForm] = useState<Form>(() => formFrom(initial, guide));
+  const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(formFrom(initial, guide)));
   // The slug follows the title until it is edited by hand (or the post already exists).
   const [slugLocked, setSlugLocked] = useState(Boolean(initial));
   // Result of the last availability check, and the slug it was for (so a result never
@@ -98,6 +103,9 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
   const publishIso = fromLocalInput(form.publishAt);
   const publishInFuture = publishIso !== null && new Date(publishIso).getTime() > now;
   const slugValid = isValidSlug(form.slug);
+  const guideCategory = form.guideCategory || null;
+  const noun = guideCategory ? 'guide' : 'post';
+  const address = postPath({ slug: form.slug || `your-${noun}`, guideCategory });
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -106,7 +114,7 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
 
   // Keep a copy of unsaved edits in this browser, offered back after a crash or a closed tab.
   const savedForm = useMemo(() => JSON.parse(savedSnapshot) as Form, [savedSnapshot]);
-  const backup = useLocalBackup(`post:${post?.id ?? 'new'}`, form, savedForm);
+  const backup = useLocalBackup(`post:${post?.id ?? (guide ? 'new-guide' : 'new')}`, form, savedForm);
 
   function restoreBackup() {
     const stored = backup.restore();
@@ -144,7 +152,7 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
   const slugError = useMemo(() => {
     if (form.slug === '') return null;
     if (!slugValid) return 'Use lowercase letters, numbers and single hyphens.';
-    if (slugTaken) return 'Another post already uses this slug.';
+    if (slugTaken) return 'Another post or guide already uses this slug.';
     return null;
   }, [form.slug, slugValid, slugTaken]);
 
@@ -155,7 +163,12 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
     }
     if (!slugValid) {
       setDetailsOpen(true);
-      setMessage({ kind: 'error', text: 'Fix the address (slug) in the post details before saving.' });
+      setMessage({ kind: 'error', text: 'Fix the address (slug) in the details before saving.' });
+      return;
+    }
+    if (guideCategory && nextStatus === 'published' && !form.description.trim()) {
+      setDetailsOpen(true);
+      setMessage({ kind: 'error', text: 'Add a description first. It is the text on the card of a guide and in Google.' });
       return;
     }
     setBusy(action);
@@ -164,6 +177,7 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
     const payload = {
       title: form.title,
       slug: form.slug,
+      guideCategory,
       description: form.description,
       contentMd: form.contentMd,
       coverUrl: form.coverUrl.trim() || null,
@@ -173,7 +187,7 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
         .filter(Boolean),
       status: nextStatus,
       publishedAt: publishIso,
-    };
+    } satisfies Record<keyof PostInput, unknown>;
     try {
       const { post: saved } = post
         ? await adminFetch<{ post: Post }>(`/api/admin/posts/${post.id}`, 'PUT', { ...payload, basedOn: post.updatedAt })
@@ -198,8 +212,8 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
           ) : (
             <>
               Published.{' '}
-              <a className="font-medium underline" href={`/blogs/${saved.slug}`} target="_blank" rel="noopener noreferrer">
-                View the post
+              <a className="font-medium underline" href={postPath(saved)} target="_blank" rel="noopener noreferrer">
+                View it on the site
               </a>
             </>
           ),
@@ -273,7 +287,7 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{post ? 'Edit post' : 'New post'}</h1>
+          <h1 className="text-2xl font-semibold">{post ? 'Edit' : 'New'} {noun}</h1>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
             {post ? stateLine : 'Not saved yet'}
             {dirty && <span className="ml-2 font-medium text-amber-700 dark:text-amber-400">· Unsaved changes</span>}
@@ -311,7 +325,7 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
           id="post-title"
           rows={1}
           className="block w-full resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-1 py-1 text-3xl font-bold leading-tight tracking-tight text-zinc-900 placeholder:text-zinc-400 hover:border-zinc-300 focus:border-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:hover:border-zinc-700 dark:focus:border-zinc-600 sm:text-4xl"
-          placeholder="Post title"
+          placeholder={guideCategory ? 'Guide title' : 'Post title'}
           value={form.title}
           maxLength={200}
           autoFocus={!initial}
@@ -338,12 +352,12 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
           className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left"
         >
           <span id="post-details-heading" className="shrink-0 text-sm font-semibold">
-            Post details
+            Details
           </span>
           {!detailsOpen && (
             <span className="min-w-0 flex-1 truncate text-sm text-zinc-500 dark:text-zinc-400">
               {[
-                `/blogs/${form.slug || 'your-slug'}`,
+                address,
                 form.tags.trim() ? form.tags : 'no tags',
                 form.description.trim() ? null : 'no description',
                 form.coverUrl ? 'cover image' : null,
@@ -375,7 +389,11 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
             htmlFor="post-description"
             hint={
               <span className="flex flex-wrap justify-between gap-x-3">
-                <span>Shown in the blog list, search results and link previews.</span>
+                <span>
+                  {guideCategory
+                    ? 'Shown on the card, at the top of the guide, in search results and link previews.'
+                    : 'Shown in the blog list, search results and link previews.'}
+                </span>
                 <span className={cn('tabular-nums', form.description.length > DESCRIPTION_IDEAL && 'text-amber-700 dark:text-amber-400')}>
                   {form.description.length}/{DESCRIPTION_IDEAL}
                   {form.description.length > DESCRIPTION_IDEAL && ' — may be cut off in search results'}
@@ -389,10 +407,25 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
               className={inputClass}
               rows={2}
               maxLength={500}
-              placeholder="One or two sentences about the post"
+              placeholder={`One or two sentences about the ${noun}`}
               value={form.description}
               onChange={(e) => set('description', e.target.value)}
             />
+          </Field>
+          <Field label="Where it appears" htmlFor="post-section" className="md:col-span-2">
+            <select
+              id="post-section"
+              className={inputClass}
+              value={form.guideCategory}
+              onChange={(e) => set('guideCategory', e.target.value as Form['guideCategory'])}
+            >
+              <option value="">Blog</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  Free Guides: {CATEGORY_LABELS[c]}
+                </option>
+              ))}
+            </select>
           </Field>
           <Field
             label="Address (slug)"
@@ -400,9 +433,9 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
             error={slugError}
             hint={
               <>
-                /blogs/{form.slug || 'your-slug'}
+                {address}
                 {slugFree && ' — available'}
-                {post && form.slug !== post.slug && slugValid && ' · the old address will redirect here'}
+                {post && address !== postPath(post) && slugValid && ' · the old address will redirect here'}
               </>
             }
           >
@@ -451,7 +484,7 @@ export default function PostEditor({ initial }: { initial: Post | null }) {
           <Field
             label="Cover image"
             htmlFor="post-cover"
-            hint="Used on the blog index and for link previews. Upload (up to 4 MB) or paste an image address."
+            hint={`Used ${guideCategory ? '' : 'on the blog index and '}for link previews. Upload (up to 4 MB) or paste an image address.`}
           >
             <div className="flex flex-wrap items-center gap-2">
               {form.coverUrl && (

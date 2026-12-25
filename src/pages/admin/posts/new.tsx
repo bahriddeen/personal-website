@@ -8,12 +8,15 @@ const PostEditor = dynamic(() => import('@/components/admin/PostEditor'), {
   loading: () => <p className="text-sm text-zinc-500">Loading editor…</p>,
 });
 
-export const getServerSideProps: GetServerSideProps = (ctx) => adminPage(ctx, async () => ({ props: {} }));
+type Props = { guide: boolean };
 
-export default function NewPostPage() {
+export const getServerSideProps: GetServerSideProps<Props> = (ctx) =>
+  adminPage(ctx, async () => ({ props: { guide: 'guide' in ctx.query } }));
+
+export default function NewPostPage({ guide }: Props) {
   return (
-    <AdminShell title="New post" wide>
-      <PostEditor initial={null} />
+    <AdminShell title={guide ? 'New guide' : 'New post'} wide>
+      <PostEditor key={String(guide)} initial={null} guide={guide} />
     </AdminShell>
   );
 }

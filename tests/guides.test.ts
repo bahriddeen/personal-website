@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
 import * as router from 'next/router';
 import { createElement } from 'react';
@@ -31,6 +31,11 @@ const post: queries.Post = {
 const guide: queries.Post = { ...post, id: 2, slug: 'how-to', title: 'How to', guideCategory: 'setup' };
 
 describe('the address of a guide', () => {
+  it('is never written by hand: postPath() knows the section', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
+    expect(files.filter((f) => /\/(blogs|guides)\/\$?\{/.test(readFileSync(`src/${f}`, 'utf8')))).toEqual([]);
+  });
+
   it('is right in RSS, both sitemaps, llms.txt, the Markdown copies and the newsletter', async () => {
     const outputs = [
       rssXml(defaultSettings, [post, guide], new Date(DAY)),

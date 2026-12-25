@@ -1,6 +1,7 @@
 import type { GetServerSideProps } from 'next';
 import 'katex/dist/katex.min.css';
 import { PostView } from '@/components/blog/PostView';
+import { CategoryPill } from '@/components/guides/GuideParts';
 import { Layout } from '@/components/layout/Layout';
 import { adminPage } from '@/lib/admin/server';
 import { displayStatus, getPostById, getSettings, type Post } from '@/lib/db/queries';
@@ -28,7 +29,13 @@ export default function PreviewPostPage({ site, post, html, live }: Props) {
       >
         Preview — only you can see this page
       </p>
-      <PostView post={post} html={html} site={site} draft={!live} />
+      <PostView
+        post={post}
+        html={html}
+        site={site}
+        draft={!live}
+        pill={post.guideCategory && <CategoryPill category={post.guideCategory} />}
+      />
     </Layout>
   );
 }
