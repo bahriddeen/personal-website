@@ -29,11 +29,12 @@ describe('email Markdown', () => {
 
   it('keeps safe links and drops scripts and raw HTML', async () => {
     const html = await renderEmailMarkdown(
-      '[site](https://example.com) [mail](mailto:a@b.co) [bad](javascript:alert(1))\n\n<script>alert(1)</script>\n\n<b onclick="x">hi</b>',
+      '[site](https://example.com) [mail](mailto:a@b.co) [bad](javascript:alert(1))\n\n![i](javascript:alert(2)) ![d](data:text/html,x)\n\n<script>alert(1)</script>\n\n<b onclick="x">hi</b>',
     );
     expect(html).toContain('href="https://example.com"');
     expect(html).toContain('href="mailto:a@b.co"');
     expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('data:');
     expect(html).not.toContain('<script');
     expect(html).not.toContain('onclick');
   });

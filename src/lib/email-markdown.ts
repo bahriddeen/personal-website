@@ -3,8 +3,8 @@
  *
  * Mail apps ignore the site's stylesheet and many drop <style> blocks, so every element gets
  * its look as an inline style. Site-relative links and images become absolute (an email has
- * no "current site"), and links may only be http(s), mailto or tel. Raw HTML in the Markdown
- * is dropped, as on the site.
+ * no "current site"), and links may only be http(s), mailto or tel, images only http(s). Raw
+ * HTML in the Markdown is dropped, as on the site.
  */
 import type { Element, ElementContent, Root, RootContent } from 'hast';
 import rehypeStringify from 'rehype-stringify';
@@ -69,7 +69,10 @@ function styleTree(nodes: Array<RootContent | ElementContent>, inPre: boolean): 
       if (SAFE_HREF.test(href)) props.href = href;
       else delete props.href;
     }
-    if (tag === 'img') props.src = absolute(String(props.src ?? ''));
+    if (tag === 'img') {
+      const src = absolute(String(props.src ?? ''));
+      props.src = /^https?:/i.test(src) ? src : '';
+    }
     styleTree(node.children, inPre || tag === 'pre');
   }
 }
