@@ -291,14 +291,14 @@ export function NewsletterPopup({ name }: { name: string }) {
     };
     document.addEventListener('pointerdown', onPointer);
     document.addEventListener('keydown', onKey);
-    // The card turns visible with its first transition frame, and a hidden field refuses focus,
-    // so wait a moment before putting the cursor in it.
+    // The card turns visible after its 150 ms delay, and a hidden field refuses focus, so wait
+    // a moment longer before putting the cursor in it.
     const timer = window.setTimeout(
       () =>
         panelRef.current
           ?.querySelector<HTMLInputElement>('input[type="email"]')
           ?.focus({ preventScroll: true }),
-      60,
+      250,
     );
     return () => {
       document.removeEventListener('pointerdown', onPointer);
