@@ -124,8 +124,9 @@ Everything is done at `/admin` after signing in with GitHub.
   `/newsletter`; they confirm by email first (double opt-in), and every email has a one-click
   unsubscribe link. When a confirmation cannot be sent (no `RESEND_API_KEY`, the daily limit, an
   outage), the signup is saved as waiting and Admin → Newsletter offers *Send confirmation
-  emails*; development without a key prints emails to the server log instead. If a send stops part-way (the email plan's daily limit, an outage),
-  the post or email shows how many people have it and a *Continue* button that mails only the rest.
+  emails*; development without a key prints emails to the server log instead. If a send stops
+  part-way (the email plan's daily limit, an outage), the post or email shows how many people
+  have it and a *Continue* button that mails only the rest.
 - **Booking** — the `/book` page: heading, intro, call length, your time zone, the days and
   start times you take calls, minimum notice, how far ahead, days off, and the address new
   requests are emailed to. Visitors see the times in their own zone and send a request; you
@@ -140,7 +141,8 @@ Changes appear on the site immediately; there is nothing to redeploy.
 
 Headings, bold/italic, links, lists, block quotes, tables, fenced code with syntax
 highlighting (` ```ts `, ` ```python `, ` ```sql `, ` ```bash ` and others), inline math
-`$a^2$` and display math `$$ … $$`. Raw HTML in Markdown is ignored.
+`$a^2$` and display math `$$ … $$`. For a plain dollar sign write `\$5`, or two amounts in one
+paragraph turn into math. Raw HTML in Markdown is ignored.
 
 ### Placeholders to replace
 
