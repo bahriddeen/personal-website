@@ -1,8 +1,13 @@
+import { zonedDay } from '@/lib/booking';
+
+/** Dates are the author's: a post published at 2:30 at night in Tashkent is from that day. */
+const TIME_ZONE = 'Asia/Tashkent';
+
 const longDate = new Intl.DateTimeFormat('en-US', {
   month: 'long',
   day: 'numeric',
   year: 'numeric',
-  timeZone: 'UTC',
+  timeZone: TIME_ZONE,
 });
 
 /** "March 26, 2026". Accepts an ISO timestamp or a YYYY-MM-DD date. */
@@ -12,10 +17,9 @@ export function formatDate(value: string | Date): string {
   return longDate.format(d);
 }
 
-/** YYYY-MM-DD in UTC. */
+/** The same day as formatDate, as YYYY-MM-DD. */
 export function isoDay(value: string | Date): string {
-  const d = typeof value === 'string' ? new Date(value) : value;
-  return d.toISOString().slice(0, 10);
+  return zonedDay(new Date(value).getTime(), TIME_ZONE);
 }
 
 /** URL-safe slug: lowercase ASCII letters, digits and single hyphens. */

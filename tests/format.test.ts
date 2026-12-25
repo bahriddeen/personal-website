@@ -58,15 +58,19 @@ describe('readingTime', () => {
 });
 
 describe('dates', () => {
-  it('formats in UTC regardless of the local time zone', () => {
-    expect(formatDate('2026-03-26T23:30:00Z')).toBe('March 26, 2026');
+  it('shows the day in Tashkent, whatever the time zone of the server or visitor', () => {
+    expect(formatDate('2026-03-26T18:59:00Z')).toBe('March 26, 2026');
+    expect(formatDate('2026-03-26T19:00:00Z')).toBe('March 27, 2026');
+    // A plain day, such as a talk's, stays that day.
     expect(formatDate('2026-03-26')).toBe('March 26, 2026');
   });
   it('returns an empty string for an invalid date', () => {
     expect(formatDate('not a date')).toBe('');
   });
-  it('gives the UTC day', () => {
-    expect(isoDay('2026-03-26T23:30:00Z')).toBe('2026-03-26');
+  it('gives the same day to feeds and search engines', () => {
+    expect(isoDay('2026-03-26T18:59:00Z')).toBe('2026-03-26');
+    expect(isoDay('2026-03-26T19:00:00Z')).toBe('2026-03-27');
+    expect(isoDay('2026-03-26')).toBe('2026-03-26');
   });
 });
 
