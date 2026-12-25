@@ -13,6 +13,7 @@ passwords are written here: they live only in the services themselves.
 | Hosting | **Vercel**, team *Neco*, project `personal-website` | vercel.com → personal-website |
 | Database | **Neon** Postgres, added through Vercel Storage | Vercel → Storage, or the Neon console |
 | Images | **Vercel Blob** | Vercel → Storage |
+| Backups | Private GitHub repo `bahriddeen/bahriddin-backups`, nightly | That repo → Actions |
 | Admin login | **GitHub OAuth app**, one allowed account | github.com/settings/developers |
 | Sending email | **Resend**, region North Virginia (us-east-1) | resend.com → Domains / API Keys |
 | Receiving email | **Cloudflare Email Routing** | Cloudflare → Email Service → Email Routing |
@@ -110,6 +111,25 @@ Anyone ──► hello@bahriddin.com ──► Cloudflare Email Routing ──�
 - *When replying:* reply from the same address the message was sent to.
 - If Gmail ever reports it cannot send as hello@, the Gmail SMTP key was probably revoked:
   create a new one in Resend and update the password in that Gmail setting.
+
+## Backups
+
+Every night at 03:00 Tashkent time a GitHub Action in the **private** repo
+`bahriddeen/bahriddin-backups` copies every database table (JSON), every post (Markdown) and
+every uploaded image into that repo. A commit is made only when something changed, so each
+commit is one point in time you can go back to, for as long as the repo exists.
+
+- Code: `scripts/backup.mjs` and `scripts/restore.mjs` here (no data or passwords in this
+  public repo). Restore steps are in the backup repo's README.
+- Secrets in the backup repo (Settings → Secrets and variables → Actions): `DATABASE_URL`
+  (from the Neon console) and `BLOB_READ_WRITE_TOKEN` (Vercel → Storage → the Blob store).
+  They are copies: if you rotate either one, update it there too, or the nightly run fails.
+- Back up now: backup repo → Actions → Nightly backup → Run workflow. GitHub emails you when a
+  run fails.
+- Tested on launch day: backup → restore into an empty database → backup again gave identical
+  files, with every table filled.
+- Neon's own undo window (6 hours on the free plan) is still the quickest fix for a mistake
+  noticed right away.
 
 ## GitHub repository
 

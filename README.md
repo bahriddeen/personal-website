@@ -60,6 +60,8 @@ in `DATABASE_URL`; skip `npm run db:up`.
 | `npm run db:generate` | Create a migration after changing `src/lib/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:seed` | Insert placeholder content |
+| `npm run db:backup -- <folder>` | Copy the database (and, with a Blob token, images) into a folder |
+| `npm run db:restore -- <folder> --yes` | Load such a copy into the database. Replaces its data |
 
 ## Deploy to Vercel
 
