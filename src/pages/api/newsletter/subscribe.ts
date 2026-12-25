@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { z } from 'zod';
 import { getSettings } from '@/lib/db/queries';
@@ -63,7 +64,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     );
     if (!perAddress.ok) return res.status(200).json(DONE);
     const site = await getSettings();
-    await subscribe(parsed.data.email, site.title);
+    // An address already on the list needs no email, and a quicker answer would give that away.
+    // shortcut: an email that takes over half a second still shows, send it after answering then.
+    await Promise.all([subscribe(parsed.data.email, site.title), wait(500)]);
     return res.status(200).json(DONE);
   } catch (err) {
     console.error('[newsletter] subscribe failed', err);

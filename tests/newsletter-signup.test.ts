@@ -50,9 +50,17 @@ describe.skipIf(!up)('newsletter signup', () => {
     expect(await countQueuedConfirmations()).toBe(0);
   });
 
+  it('takes as long to answer someone already subscribed, so the wait gives nothing away', async () => {
+    await getDb().execute(sql`insert into subscribers (email, token, status) values ('on@example.com', 't', 'active')`);
+    const started = performance.now();
+    expect((await signUp('on@example.com')).status).toBe(200);
+    expect(performance.now() - started).toBeGreaterThan(450);
+  });
+
   it('counts only real signups against the limit, not mistyped addresses', async () => {
     for (let i = 0; i < 6; i++) expect((await signUp('not an email')).status).toBe(400);
-    for (let i = 0; i < 5; i++) expect((await signUp(`v${i}@example.com`)).status).toBe(200);
+    const five = await Promise.all([0, 1, 2, 3, 4].map((i) => signUp(`v${i}@example.com`)));
+    expect(five.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
     expect((await signUp('v6@example.com')).status).toBe(429);
   });
 
