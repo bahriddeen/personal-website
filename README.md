@@ -131,7 +131,8 @@ Everything is done at `/admin` after signing in with GitHub.
   start times you take calls, minimum notice, how far ahead, days off, and the address new
   requests are emailed to. Visitors see the times in their own zone and send a request; you
   *Accept* or *Decline* it here. An accepted call takes its time off the form. Accepting does
-  not email the visitor — reply to them yourself.
+  not email the visitor; *Create invite* opens a ready invite for them in Google Calendar.
+  Declining a call that is still ahead sends them a short email. *Delete* sends nothing.
 - **Settings** — site title, your name, header line, photo, bio line, the scrolling strip on
   the home page, social links, and the default description, share image and X handle.
 

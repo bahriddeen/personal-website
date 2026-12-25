@@ -77,7 +77,7 @@ Do not delete records you do not recognise without checking this table first.
 ## Email
 
 ```
-Site (newsletter, confirmations, booking alerts) ──► Resend ──► subscriber inboxes
+Site (newsletter, confirmations, booking alerts, declined calls) ──► Resend ──► inboxes
 Gmail "Send mail as hello@" ──► Resend SMTP ──► recipients
 Anyone ──► hello@bahriddin.com ──► Cloudflare Email Routing ──► personal Gmail
 ```

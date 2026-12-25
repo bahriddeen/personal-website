@@ -173,12 +173,30 @@ export default function AdminBookingPage({
   }
 
   async function setStatus(r: BookingRequestRow, status: BookingStatus) {
+    const tells = status === 'declined' && emailReady && Date.parse(r.startsAt) > loadedAt;
+    const question = `Decline the request from ${r.name}? They will get a short email that you can't make it. To remove it without an email, use Delete.`;
+    if (tells && !window.confirm(question)) return;
     setBusyId(r.id);
     setListMsg(null);
     try {
-      await adminFetch(`/api/admin/booking/${r.id}`, 'PUT', { status });
+      const { emailed } = await adminFetch<{ emailed?: boolean }>(`/api/admin/booking/${r.id}`, 'PUT', { status });
       setRequests((list) => list.map((x) => (x.id === r.id ? { ...x, status } : x)));
-      if (status === 'accepted') {
+      if (emailed === true) {
+        setListMsg({ kind: 'ok', text: `Declined. ${r.name} will get a short email.` });
+      } else if (emailed === false) {
+        setListMsg({
+          kind: 'error',
+          text: (
+            <>
+              Declined, but the email to {r.name} could not be sent.{' '}
+              <a className="underline" href={replyUrl(r, form)}>
+                Write to them yourself
+              </a>
+              .
+            </>
+          ),
+        });
+      } else if (status === 'accepted') {
         setListMsg({
           kind: 'ok',
           text: (

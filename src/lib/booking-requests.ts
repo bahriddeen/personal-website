@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gt, lt, ne, sql } from 'drizzle-orm';
 import { availableSlots, callsOverlap, formatSlot, isAvailableSlot, type TakenCall } from '@/lib/booking';
 import { getDb } from '@/lib/db/client';
+import { getSettings } from '@/lib/db/queries';
 import { BOOKING_STATUSES, bookingRequests } from '@/lib/db/schema';
 import { emailConfigured, escapeHtml, sendEmails, type EmailMessage } from '@/lib/email';
 import { absoluteUrl, type SiteSettings } from '@/lib/site';
@@ -132,6 +133,27 @@ ${line('Length', `${r.durationMinutes} min`)}
   };
 }
 
+/** Written like a personal note, so without the frame of the site's other emails. */
+export function declineEmail(site: SiteSettings, r: BookingRequestRow): EmailMessage {
+  const zone = r.visitorTimeZone || site.booking.timeZone;
+  const slot = formatSlot(r.startsAt, zone);
+  const book = absoluteUrl('/book');
+  const other = site.booking.enabled ? `pick another time at ${book} or ` : '';
+  const lines = [
+    `Hi ${r.name},`,
+    `Thank you for asking for a call on ${slot} (${zone.replace(/_/g, ' ')}). I'm sorry, but I can't make it at that time.`,
+    `If you would still like to talk, ${other}just reply to this email.`,
+    site.author,
+  ];
+  const html = lines.map((l) => `<p style="margin:0 0 16px">${escapeHtml(l)}</p>`).join('');
+  return {
+    to: r.email,
+    subject: `Your call request for ${slot}`,
+    html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#27272a">${html.replace(book, `<a href="${book}">${book}</a>`)}</div>`,
+    text: lines.join('\n\n'),
+  };
+}
+
 /* ------------------------------------------------------------------ admin */
 
 /** Unanswered requests first, then the newest, so none is cut off by the limit unseen. */
@@ -144,9 +166,31 @@ export async function listRequests(limit = 200): Promise<BookingRequestRow[]> {
   return rows.map(toRow);
 }
 
-export type StatusResult = { ok: true } | { ok: false; status: 404 | 409; error: string };
+export type StatusResult =
+  /** `emailed`: whether the visitor could be told. Absent when there was nothing to tell. */
+  { ok: true; emailed?: boolean } | { ok: false; status: 404 | 409; error: string };
 
 export async function setRequestStatus(id: number, status: BookingStatus): Promise<StatusResult> {
+  const result = await changeStatus(id, status);
+  if (!result.ok) return result;
+  const { before } = result;
+  if (status !== 'declined' || before.status === 'declined' || before.startsAt < new Date()) {
+    return { ok: true };
+  }
+  try {
+    await sendEmails([declineEmail(await getSettings(), toRow(before))]);
+    return { ok: true, emailed: true };
+  } catch (err) {
+    console.error('[booking] decline email failed', err);
+    return { ok: true, emailed: false };
+  }
+}
+
+type Change =
+  | { ok: true; before: typeof bookingRequests.$inferSelect }
+  | Extract<StatusResult, { ok: false }>;
+
+async function changeStatus(id: number, status: BookingStatus): Promise<Change> {
   return getDb().transaction(async (tx) => {
     // Looking for a clash and accepting are two steps; with this lock two accepts take turns.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('booking.accept'))`);
@@ -185,7 +229,7 @@ export async function setRequestStatus(id: number, status: BookingStatus): Promi
       }
     }
     await tx.update(bookingRequests).set({ status }).where(eq(bookingRequests.id, id));
-    return { ok: true };
+    return { ok: true, before: row };
   });
 }
 

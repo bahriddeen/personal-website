@@ -15,7 +15,7 @@ export default withAdmin({
     const result = await setRequestStatus(id, data.status);
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     await revalidate(res, ['/book']);
-    return res.status(200).json({ ok: true });
+    return res.status(200).json(result);
   },
   DELETE: async (req, res) => {
     const id = routeId(req, res);
