@@ -133,7 +133,7 @@ Everything below is intentional. "Kept" means the difference stays and why.
 | "More" menu is dark in the dark theme | The reference leaves it white; fixed |
 | Visible focus rings and a skip link | Needed for keyboard use; the reference has browser defaults only |
 | Search dialog uses the site font, lists posts and talks only | The reference's dialog falls back to a serif font (bug); no Lectures here |
-| Theme follows the system until you pick one | The reference stores a choice on first visit, which stops it following the system |
+| Always opens in light until you pick dark | The reference follows the system on the first visit; the owner wants light by default (2026-12-25) |
 
 ### Home
 

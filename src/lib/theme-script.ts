@@ -5,7 +5,7 @@
 export const THEME_STORAGE_KEY = 'theme';
 
 /**
- * Runs in <head> before first paint so the right theme is applied without a flash.
- * Kept as a string because it is inlined into the document.
+ * Runs in <head> before first paint so the right theme is applied without a flash: light unless
+ * the visitor picked dark. Kept as a string because it is inlined into the document.
  */
-export const themeInitScript = `(function(){try{var s=localStorage.getItem('${THEME_STORAGE_KEY}');var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){}})();`;
+export const themeInitScript = `(function(){try{document.documentElement.classList.toggle('dark',localStorage.getItem('${THEME_STORAGE_KEY}')==='dark')}catch(e){}})();`;
