@@ -10,5 +10,7 @@ declare module 'next-auth' {
 declare module 'next-auth/jwt' {
   interface JWT {
     admin?: boolean;
+    /** When the admin signed in, in milliseconds. */
+    signedInAt?: number;
   }
 }

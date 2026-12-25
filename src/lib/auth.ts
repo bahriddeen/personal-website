@@ -15,12 +15,24 @@ export const githubLoginEnabled = Boolean(process.env.GITHUB_ID && process.env.G
 const DEV_ADMIN_ID = 'dev-admin';
 
 /**
+ * A stolen session cookie cannot be revoked server-side (it is a signed JWT), so keep its life
+ * short: a week, then sign in with GitHub again.
+ */
+const SESSION_SECONDS = 60 * 60 * 24 * 7;
+
+/**
  * Whether a session token still belongs to the admin. Checked on every request rather than
  * only at sign-in, so a dev-login token stops working outside local development, and a
  * GitHub account stops working as soon as ADMIN_GITHUB_ID no longer names it.
  */
-export function tokenIsAdmin(token: { admin?: boolean; sub?: string }): boolean {
+export function tokenIsAdmin(token: {
+  admin?: boolean;
+  sub?: string;
+  signedInAt?: number;
+}): boolean {
   if (token.admin !== true || !token.sub) return false;
+  // NextAuth hands out a new week with every visit, so the week is counted from the sign-in.
+  if (!token.signedInAt || Date.now() - token.signedInAt >= SESSION_SECONDS * 1000) return false;
   if (token.sub === DEV_ADMIN_ID) return devLoginEnabled;
   const allowed = process.env.ADMIN_GITHUB_ID;
   return Boolean(allowed) && token.sub === allowed;
@@ -47,9 +59,7 @@ export const authOptions: NextAuthOptions = {
         ]
       : []),
   ],
-  // A stolen session cookie cannot be revoked server-side (it is a signed JWT), so keep its
-  // life short: a week, then sign in with GitHub again.
-  session: { strategy: 'jwt', maxAge: 60 * 60 * 24 * 7 },
+  session: { strategy: 'jwt', maxAge: SESSION_SECONDS },
   pages: { signIn: '/admin/login', error: '/admin/login' },
   callbacks: {
     // The only way in: the one GitHub account named by ADMIN_GITHUB_ID (a numeric id,
@@ -64,7 +74,10 @@ export const authOptions: NextAuthOptions = {
       return false;
     },
     async jwt({ token, account }) {
-      if (account) token.admin = true;
+      if (account) {
+        token.admin = true;
+        token.signedInAt = Date.now();
+      }
       return token;
     },
     async session({ session, token }) {

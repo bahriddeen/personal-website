@@ -17,29 +17,43 @@ afterEach(() => {
 });
 
 describe('admin session check', () => {
+  const signedInAt = Date.now();
+
   it('accepts only the GitHub account named by ADMIN_GITHUB_ID', async () => {
     const { tokenIsAdmin } = await loadAuth({ NODE_ENV: 'production', ADMIN_GITHUB_ID: '42' });
-    expect(tokenIsAdmin({ admin: true, sub: '42' })).toBe(true);
-    expect(tokenIsAdmin({ admin: true, sub: '43' })).toBe(false);
-    expect(tokenIsAdmin({ admin: false, sub: '42' })).toBe(false);
-    expect(tokenIsAdmin({ sub: '42' })).toBe(false);
-    expect(tokenIsAdmin({ admin: true })).toBe(false);
+    expect(tokenIsAdmin({ admin: true, sub: '42', signedInAt })).toBe(true);
+    expect(tokenIsAdmin({ admin: true, sub: '43', signedInAt })).toBe(false);
+    expect(tokenIsAdmin({ admin: false, sub: '42', signedInAt })).toBe(false);
+    expect(tokenIsAdmin({ sub: '42', signedInAt })).toBe(false);
+    expect(tokenIsAdmin({ admin: true, signedInAt })).toBe(false);
+  });
+
+  it('ends a week after signing in, however often the session was renewed since', async () => {
+    const { authOptions, tokenIsAdmin } = await loadAuth({ NODE_ENV: 'production', ADMIN_GITHUB_ID: '42' });
+    const jwt = authOptions.callbacks!.jwt as unknown as (args: object) => Promise<{ signedInAt?: number }>;
+    const fresh = await jwt({ token: { sub: '42' }, account: { provider: 'github' } });
+    expect(tokenIsAdmin(fresh)).toBe(true);
+
+    const day = 24 * 60 * 60_000;
+    const renewed = await jwt({ token: { ...fresh, signedInAt: Date.now() - 7 * day }, account: null });
+    expect(tokenIsAdmin(renewed)).toBe(false);
+    expect(tokenIsAdmin({ admin: true, sub: '42' })).toBe(false);
   });
 
   it('drops a session once ADMIN_GITHUB_ID changes or is removed', async () => {
     const changed = await loadAuth({ NODE_ENV: 'production', ADMIN_GITHUB_ID: '7' });
-    expect(changed.tokenIsAdmin({ admin: true, sub: '42' })).toBe(false);
+    expect(changed.tokenIsAdmin({ admin: true, sub: '42', signedInAt })).toBe(false);
     const unset = await loadAuth({ NODE_ENV: 'production', ADMIN_GITHUB_ID: '' });
-    expect(unset.tokenIsAdmin({ admin: true, sub: '' })).toBe(false);
+    expect(unset.tokenIsAdmin({ admin: true, sub: '', signedInAt })).toBe(false);
   });
 
   it('honours a dev-login token only while dev login is enabled', async () => {
     const dev = await loadAuth({ NODE_ENV: 'development', DEV_ADMIN_LOGIN: 'true', ADMIN_GITHUB_ID: '42' });
-    expect(dev.tokenIsAdmin({ admin: true, sub: 'dev-admin' })).toBe(true);
+    expect(dev.tokenIsAdmin({ admin: true, sub: 'dev-admin', signedInAt })).toBe(true);
     const prod = await loadAuth({ NODE_ENV: 'production', DEV_ADMIN_LOGIN: 'true', ADMIN_GITHUB_ID: '42' });
-    expect(prod.tokenIsAdmin({ admin: true, sub: 'dev-admin' })).toBe(false);
+    expect(prod.tokenIsAdmin({ admin: true, sub: 'dev-admin', signedInAt })).toBe(false);
     const off = await loadAuth({ NODE_ENV: 'development', DEV_ADMIN_LOGIN: 'false', ADMIN_GITHUB_ID: '42' });
-    expect(off.tokenIsAdmin({ admin: true, sub: 'dev-admin' })).toBe(false);
+    expect(off.tokenIsAdmin({ admin: true, sub: 'dev-admin', signedInAt })).toBe(false);
   });
 });
 
