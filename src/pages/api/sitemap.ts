@@ -5,5 +5,5 @@ import { isoDay } from '@/lib/format';
 
 export default textEndpoint('application/xml; charset=utf-8', async () => {
   const [posts, about] = await Promise.all([listPublicPosts(), getPage('about')]);
-  return sitemapXml(posts, isoDay(about.updatedAt));
+  return sitemapXml(posts, about.updatedAt && isoDay(about.updatedAt));
 });

@@ -3,7 +3,7 @@ import { imageSize, sniffImageType } from '@/lib/admin/images';
 import { postSchema, settingsSchema, talkSchema } from '@/lib/admin/validation';
 import { textEndpoint } from '@/lib/api';
 import type { Post } from '@/lib/db/queries';
-import { llmsTxt, mdBlogs, mdPost, robotsTxt, rssXml, sitemapXml } from '@/lib/feeds';
+import { llmsTxt, mdAbout, mdBlogs, mdPost, robotsTxt, rssXml, sitemapXml } from '@/lib/feeds';
 import { defaultSettings } from '@/lib/site';
 import { callRoute } from './http';
 
@@ -75,6 +75,16 @@ describe('RSS and sitemap', () => {
     }
     expect(xml).toContain('<lastmod>2026-03-27</lastmod>');
     expect(xml).not.toContain('/admin');
+  });
+
+  it('gives no last-modified day it does not know', () => {
+    const lastmod = (xml: string, path: string) =>
+      xml.split('<url>').find((u) => u.includes(`<loc>http://localhost:3000${path}</loc>`))!.match(/<lastmod>(.*)<\/lastmod>/)?.[1];
+    expect(sitemapXml([], null)).not.toContain('<lastmod>');
+    const saved = sitemapXml([], '2026-01-01');
+    expect(lastmod(saved, '/about')).toBe('2026-01-01');
+    expect(lastmod(saved, '/talks')).toBeUndefined();
+    expect(mdAbout(defaultSettings, 'Me', null)).not.toContain('last_updated');
   });
 
   it('keeps the admin out of robots.txt and points at the sitemap', () => {

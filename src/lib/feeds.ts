@@ -2,7 +2,7 @@
  * Builders for the machine-readable outputs: Markdown mirrors, llms.txt, RSS, sitemap,
  * robots.txt. Pure functions of their inputs so they are easy to test.
  */
-import type { Post, PostSummary, Project, Talk } from '@/lib/db/queries';
+import type { PageContent, Post, PostSummary, Project, Talk } from '@/lib/db/queries';
 import { KIND_LABELS, STAGE_LABELS } from '@/lib/projects';
 import { escapeXml, isoDay } from '@/lib/format';
 import { SITE_URL, type SiteSettings } from '@/lib/site';
@@ -10,8 +10,8 @@ import { SITE_URL, type SiteSettings } from '@/lib/site';
 const url = (path: string) => SITE_URL + path;
 const publishedDay = (p: PostSummary) => isoDay(p.publishedAt ?? p.createdAt);
 
-function latestDay(dates: string[], fallback: string): string {
-  return dates.length ? dates.map((d) => isoDay(d)).sort().at(-1)! : fallback;
+function latestDay(dates: string[]): string | undefined {
+  return dates.map(isoDay).sort().at(-1);
 }
 
 /* --------------------------------------------------------- Markdown mirrors */
@@ -21,7 +21,8 @@ type FrontMatter = {
   description: string;
   path: string;
   mdPath: string;
-  lastUpdated: string;
+  /** Left out when unknown. */
+  lastUpdated?: string;
   tags?: string[];
 };
 
@@ -37,8 +38,8 @@ function frontMatter(fm: FrontMatter): string {
     `canonical_url: "${url(fm.path)}"`,
     `md_url: "${url(fm.mdPath)}"`,
     'language: "en"',
-    `last_updated: "${fm.lastUpdated}"`,
   ];
+  if (fm.lastUpdated) lines.push(`last_updated: "${fm.lastUpdated}"`);
   if (fm.tags?.length) lines.push(`tags: [${fm.tags.map(yamlString).join(', ')}]`);
   lines.push('---', '', '');
   return lines.join('\n');
@@ -69,7 +70,7 @@ export function mdIndex(
       description: site.description,
       path: '/',
       mdPath: '/index.md',
-      lastUpdated: latestDay(posts.map((p) => p.updatedAt), today),
+      lastUpdated: latestDay(posts.map((p) => p.updatedAt)) ?? today,
     }) +
     [
       `# ${site.title}`,
@@ -93,14 +94,14 @@ export function mdIndex(
   );
 }
 
-export function mdAbout(site: SiteSettings, aboutMd: string, updatedAt: string): string {
+export function mdAbout(site: SiteSettings, aboutMd: string, updatedAt: string | null): string {
   return (
     frontMatter({
       title: `About ${site.author}`,
       description: site.description,
       path: '/about',
       mdPath: '/about.md',
-      lastUpdated: isoDay(updatedAt),
+      lastUpdated: updatedAt ? isoDay(updatedAt) : undefined,
     }) +
     [
       `# About ${site.author}`,
@@ -128,7 +129,7 @@ export function mdBlogs(site: SiteSettings, posts: PostSummary[], today: string)
       description,
       path: '/blogs',
       mdPath: '/blogs.md',
-      lastUpdated: latestDay(posts.map((p) => p.updatedAt), today),
+      lastUpdated: latestDay(posts.map((p) => p.updatedAt)) ?? today,
     }) +
     [
       '# Blog',
@@ -164,7 +165,7 @@ export function mdTalks(site: SiteSettings, talks: Talk[], today: string): strin
       description,
       path: '/talks',
       mdPath: '/talks.md',
-      lastUpdated: latestDay(talks.map((t) => `${t.date}T00:00:00Z`), today),
+      lastUpdated: latestDay(talks.map((t) => `${t.date}T00:00:00Z`)) ?? today,
     }) +
     [
       `# ${site.title} — Talks`,
@@ -191,7 +192,7 @@ export function mdSitemap(site: SiteSettings, posts: PostSummary[], today: strin
       description: `Markdown sitemap for ${site.title}.`,
       path: '/sitemap.md',
       mdPath: '/sitemap.md',
-      lastUpdated: latestDay(posts.map((p) => p.updatedAt), today),
+      lastUpdated: latestDay(posts.map((p) => p.updatedAt)) ?? today,
     }) +
     [
       '# Sitemap',
@@ -257,7 +258,7 @@ export function llmsFull(
   site: SiteSettings,
   posts: Post[],
   talks: Talk[],
-  about: { contentMd: string; updatedAt: string },
+  about: PageContent,
   today: string,
   projects: Project[] = [],
 ): string {
@@ -305,17 +306,25 @@ ${items}
 `;
 }
 
-export function sitemapXml(posts: PostSummary[], pageLastmod: string): string {
-  const entry = (path: string, lastmod: string, changefreq: string, priority: string) =>
-    `  <url>\n    <loc>${escapeXml(url(path))}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
-  const latest = latestDay(posts.map((p) => p.updatedAt), pageLastmod);
+/** `aboutDay` is null while the About page was never saved. A page without a known date gets none. */
+export function sitemapXml(posts: PostSummary[], aboutDay: string | null): string {
+  const entry = (path: string, lastmod: string | null | undefined, changefreq: string, priority: string) =>
+    [
+      '  <url>',
+      `    <loc>${escapeXml(url(path))}</loc>`,
+      ...(lastmod ? [`    <lastmod>${lastmod}</lastmod>`] : []),
+      `    <changefreq>${changefreq}</changefreq>`,
+      `    <priority>${priority}</priority>`,
+      '  </url>',
+    ].join('\n');
+  const latest = latestDay(posts.map((p) => p.updatedAt));
   const urls = [
     entry('/', latest, 'weekly', '1.0'),
     entry('/blogs', latest, 'weekly', '0.9'),
-    entry('/about', pageLastmod, 'monthly', '0.8'),
-    entry('/talks', pageLastmod, 'monthly', '0.8'),
-    entry('/newsletter', pageLastmod, 'yearly', '0.5'),
-    entry('/book', pageLastmod, 'monthly', '0.6'),
+    entry('/about', aboutDay, 'monthly', '0.8'),
+    entry('/talks', null, 'monthly', '0.8'),
+    entry('/newsletter', null, 'yearly', '0.5'),
+    entry('/book', null, 'monthly', '0.6'),
     ...posts.map((p) => entry(`/blogs/${p.slug}`, isoDay(p.updatedAt), 'monthly', '0.7')),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;

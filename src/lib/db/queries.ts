@@ -392,13 +392,14 @@ export async function reorderProjects(ids: number[]): Promise<boolean> {
 
 /* --------------------------------------------------------- about/settings */
 
-export type PageContent = { contentMd: string; updatedAt: string };
+/** `updatedAt` is null for a page that was never saved. */
+export type PageContent = { contentMd: string; updatedAt: string | null };
 
 export async function getPage(slug: string): Promise<PageContent> {
   const [row] = await getDb().select().from(pages).where(eq(pages.slug, slug)).limit(1);
   return {
     contentMd: row?.contentMd ?? '',
-    updatedAt: (row?.updatedAt ?? new Date(0)).toISOString(),
+    updatedAt: row?.updatedAt.toISOString() ?? null,
   };
 }
 
