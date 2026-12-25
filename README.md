@@ -112,16 +112,22 @@ Everything is done at `/admin` after signing in with GitHub.
 - **Talks** — title, event, date, video link, type and optional thumbnail. YouTube links play
   on the page and get their thumbnail automatically; other links open in a new tab.
 - **About** — the About page in Markdown.
-- **Newsletter** — subscriber counts, latest signups, and a *Send to subscribers* button for
-  each published post (each post can be sent once). People sign up from the form under every
-  post, on `/blogs` and on `/newsletter`; they confirm by email first (double opt-in), and every
-  email has a one-click unsubscribe link. Without `RESEND_API_KEY`, production saves signups
-  as waiting and Admin → Newsletter offers *Send confirmation emails* once email is set up;
-  development prints emails to the server log instead.
-- **Settings** — site title, bio line, the scrolling strip on the home page, social links,
-  the project card, the default description and share image, and the Google booking link for
-  `/book`. To get that link: Google Calendar → open the appointment schedule → *Share* → copy
-  the `calendar.app.google/…` link. The page follows it and embeds the booking calendar.
+- **Projects** — the cards on the home page: name, link, one-sentence description, type,
+  stage, your role, year and an image.
+- **Newsletter** — subscribers (search, filter, CSV export), *Emails* written just for
+  subscribers (*New email*: subject, preview text, Markdown body), and *Send a post* to email
+  any published post once. People sign up from the form under every post, on `/blogs` and on
+  `/newsletter`; they confirm by email first (double opt-in), and every email has a one-click
+  unsubscribe link. Without `RESEND_API_KEY`, production saves signups as waiting and Admin →
+  Newsletter offers *Send confirmation emails* once email is set up; development prints emails
+  to the server log instead.
+- **Booking** — the `/book` page: heading, intro, call length, your time zone, the days and
+  start times you take calls, minimum notice, how far ahead, days off, and the address new
+  requests are emailed to. Visitors see the times in their own zone and send a request; you
+  *Accept* or *Decline* it here. An accepted call takes its time off the form. Accepting does
+  not email the visitor — reply to them yourself.
+- **Settings** — site title, your name, header line, photo, bio line, the scrolling strip on
+  the home page, social links, and the default description, share image and X handle.
 
 Changes appear on the site immediately; there is nothing to redeploy.
 
@@ -138,8 +144,9 @@ highlighting (` ```ts `, ` ```python `, ` ```sql `, ` ```bash ` and others), inl
 | Admin → Posts | Three posts whose titles start with "PLACEHOLDER" |
 | Admin → Talks | Two entries whose titles start with "PLACEHOLDER" |
 | Admin → About | The whole page, including the placeholder photo |
-| Admin → Settings | Project card description and link, the first word of the home page strip ("PLACEHOLDER"), default share image, any extra social links |
-| `public/placeholders/project-1200x800.jpg` | The image on the Sakina card (replace the file, keep the name) |
+| Admin → Projects | Four entries whose names start with "PLACEHOLDER" |
+| Admin → Settings | The first word of the home page strip ("PLACEHOLDER"), default share image, any extra social links |
+| `public/placeholders/project-1200x800.jpg` | Shown on any project without its own image |
 | `public/og-default.png`, `public/favicon.svg` | Default share image and site icon |
 
 ## How it is put together

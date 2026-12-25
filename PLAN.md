@@ -1,7 +1,7 @@
 # PLAN — Bahriddin's personal website
 
-Reference: otabek.io (see [ANALYSIS.md](ANALYSIS.md)). Status: **waiting for approval — no code
-written yet.**
+Reference: otabek.io (see [ANALYSIS.md](ANALYSIS.md)). Status: **built** (steps 0–9 done). This is the
+original plan, kept for reference; README.md describes the site as it is now.
 
 ## Decisions I need from you
 
