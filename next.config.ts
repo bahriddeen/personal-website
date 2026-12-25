@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { securityHeaders } from './src/lib/security-headers';
 
 const wantsMarkdown = [{ type: 'header' as const, key: 'accept', value: '(.*)text/markdown(.*)' }];
 
@@ -46,12 +47,9 @@ const nextConfig: NextConfig = {
       {
         // Everything except Next's own assets: the dev server serves one of its
         // manifests with a JSON content type, which `nosniff` would block.
+        // See src/lib/security-headers.ts for what each header does and why.
         source: '/((?!_next/).*)',
-        headers: [
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-        ],
+        headers: securityHeaders(process.env.NODE_ENV === 'production'),
       },
     ];
   },

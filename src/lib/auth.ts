@@ -47,7 +47,9 @@ export const authOptions: NextAuthOptions = {
         ]
       : []),
   ],
-  session: { strategy: 'jwt', maxAge: 60 * 60 * 24 * 30 },
+  // A stolen session cookie cannot be revoked server-side (it is a signed JWT), so keep its
+  // life short: a week, then sign in with GitHub again.
+  session: { strategy: 'jwt', maxAge: 60 * 60 * 24 * 7 },
   pages: { signIn: '/admin/login', error: '/admin/login' },
   callbacks: {
     // The only way in: the one GitHub account named by ADMIN_GITHUB_ID (a numeric id,

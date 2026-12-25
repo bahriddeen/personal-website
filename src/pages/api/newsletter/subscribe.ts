@@ -1,7 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { z } from 'zod';
 import { getSettings } from '@/lib/db/queries';
-import { subscribe } from '@/lib/newsletter';
+import { normalizeEmail, subscribe } from '@/lib/newsletter';
+import { consume, limitByIp } from '@/lib/rate-limit';
+import { sameOrigin } from '@/lib/request-security';
+
+// A signup is one short email address; refuse anything larger before parsing it.
+export const config = { api: { bodyParser: { sizeLimit: '4kb' } } };
 
 const bodySchema = z.object({
   email: z.string().trim().max(254).pipe(z.email()),
@@ -9,17 +14,11 @@ const bodySchema = z.object({
   company: z.string().max(200).optional(),
 });
 
-/** The signup form is only ever posted from this site. */
-function sameOrigin(req: NextApiRequest): boolean {
-  try {
-    return new URL(req.headers.origin ?? '').host === req.headers.host;
-  } catch {
-    return false;
-  }
-}
-
 const DONE = { ok: true, message: 'Check your inbox for a link to confirm your subscription.' };
-const QUEUED = { ok: true, message: "Thanks, you're on the list. A confirmation email will follow." };
+const QUEUED = {
+  ok: true,
+  message: "Thanks, you're on the list. A confirmation email will follow.",
+};
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store');
@@ -29,17 +28,46 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
   if (!sameOrigin(req)) return res.status(403).json({ error: 'Cross-site request refused.' });
 
+  try {
+    // Signup sends an email to whatever address is typed in, so it is the one public endpoint
+    // that could be turned into a spam relay: cap it per caller, per address and overall.
+    if (!(await limitByIp(req, res, { bucket: 'subscribe', max: 5, windowMs: 10 * 60_000 })))
+      return;
+    const overall = await consume(
+      { bucket: 'subscribe-all', max: 200, windowMs: 60 * 60_000 },
+      'all',
+    );
+    if (!overall.ok) {
+      res.setHeader('Retry-After', String(overall.retryAfterSeconds));
+      return res.status(429).json({ error: 'Signups are busy right now. Please try again later.' });
+    }
+  } catch (err) {
+    console.error('[newsletter] rate limit failed', err);
+    return res
+      .status(500)
+      .json({ error: 'Could not subscribe you right now. Please try again later.' });
+  }
+
   const parsed = bodySchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Enter a valid email address.' });
   // Pretend success so bots learn nothing.
   if (parsed.data.company) return res.status(200).json(DONE);
 
   try {
+    // At most three emails a day to any one address, whoever asks. Answered like a success so
+    // the form still reveals nothing about who is on the list.
+    const perAddress = await consume(
+      { bucket: 'subscribe-email', max: 3, windowMs: 24 * 60 * 60_000 },
+      normalizeEmail(parsed.data.email),
+    );
+    if (!perAddress.ok) return res.status(200).json(DONE);
     const site = await getSettings();
     const outcome = await subscribe(parsed.data.email, site.title);
     return res.status(200).json(outcome === 'queued' ? QUEUED : DONE);
   } catch (err) {
     console.error('[newsletter] subscribe failed', err);
-    return res.status(500).json({ error: 'Could not subscribe you right now. Please try again later.' });
+    return res
+      .status(500)
+      .json({ error: 'Could not subscribe you right now. Please try again later.' });
   }
 }

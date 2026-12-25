@@ -1,8 +1,11 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { THEME_STORAGE_KEY } from '@/lib/theme-script';
+
+export { themeInitScript } from '@/lib/theme-script';
 
 export type Theme = 'light' | 'dark';
 
-const STORAGE_KEY = 'theme';
+const STORAGE_KEY = THEME_STORAGE_KEY;
 const listeners = new Set<() => void>();
 
 function stored(): Theme | null {
@@ -57,9 +60,3 @@ export function useTheme() {
   const toggle = useCallback(() => setTheme(getSnapshot() === 'dark' ? 'light' : 'dark'), []);
   return { theme, toggle };
 }
-
-/**
- * Runs in <head> before first paint so the right theme is applied without a flash.
- * Kept as a string because it is inlined into the document.
- */
-export const themeInitScript = `(function(){try{var s=localStorage.getItem('${STORAGE_KEY}');var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){}})();`;

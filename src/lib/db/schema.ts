@@ -146,3 +146,14 @@ export const bookingRequests = pgTable('booking_requests', {
   status: text('status', { enum: BOOKING_STATUSES }).notNull().default('new'),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });
+
+/**
+ * Fixed-window counters behind the public-endpoint rate limits (see lib/rate-limit.ts).
+ * `key` is "<bucket>:<sha256 of the caller>", so no address or email is stored in clear.
+ * Rows are deleted once their window has long expired.
+ */
+export const rateLimits = pgTable('rate_limits', {
+  key: text('key').primaryKey(),
+  hits: integer('hits').notNull(),
+  resetAt: timestamp('reset_at', { withTimezone: true, mode: 'date' }).notNull(),
+});

@@ -8,6 +8,7 @@ import type {
 import { getServerSession } from 'next-auth/next';
 import type { ZodType } from 'zod';
 import { authOptions } from '@/lib/auth';
+import { sameOrigin } from '@/lib/request-security';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
@@ -17,17 +18,6 @@ async function isAdmin(
 ): Promise<boolean> {
   const session = await getServerSession(req, res, authOptions);
   return session?.admin === true;
-}
-
-/** A browser sends Origin on every state-changing fetch; it must be this site. */
-function sameOrigin(req: NextApiRequest): boolean {
-  const origin = req.headers.origin;
-  if (!origin) return false;
-  try {
-    return new URL(origin).host === req.headers.host;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -53,13 +43,19 @@ export function withAdmin(handlers: Partial<Record<Method, NextApiHandler>>): Ne
       return await handler(req, res);
     } catch (err) {
       console.error(`[admin] ${req.method} ${req.url}`, err);
-      return res.status(500).json({ error: 'Something went wrong on the server. Nothing was saved.' });
+      return res
+        .status(500)
+        .json({ error: 'Something went wrong on the server. Nothing was saved.' });
     }
   };
 }
 
 /** Parse and validate a JSON body; on failure, answer 400 with the first problem and return null. */
-export function parseBody<T>(schema: ZodType<T>, req: NextApiRequest, res: NextApiResponse): T | null {
+export function parseBody<T>(
+  schema: ZodType<T>,
+  req: NextApiRequest,
+  res: NextApiResponse,
+): T | null {
   const result = schema.safeParse(req.body);
   if (result.success) return result.data;
   const issue = result.error.issues[0];
@@ -104,7 +100,9 @@ export async function adminPage<P extends Record<string, unknown>>(
 ): Promise<GetServerSidePropsResult<P>> {
   if (!(await isAdmin(ctx.req, ctx.res))) {
     const callbackUrl = encodeURIComponent(ctx.resolvedUrl);
-    return { redirect: { destination: `/admin/login?callbackUrl=${callbackUrl}`, permanent: false } };
+    return {
+      redirect: { destination: `/admin/login?callbackUrl=${callbackUrl}`, permanent: false },
+    };
   }
   return load();
 }

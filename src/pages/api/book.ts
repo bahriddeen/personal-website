@@ -2,15 +2,11 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { bookingRequestSchema } from '@/lib/admin/validation';
 import { createRequest } from '@/lib/booking-requests';
 import { getSettings } from '@/lib/db/queries';
+import { consume, limitByIp } from '@/lib/rate-limit';
+import { sameOrigin } from '@/lib/request-security';
 
-/** The request form is only ever posted from this site. */
-function sameOrigin(req: NextApiRequest): boolean {
-  try {
-    return new URL(req.headers.origin ?? '').host === req.headers.host;
-  } catch {
-    return false;
-  }
-}
+// A request is a name, an email and a short message.
+export const config = { api: { bodyParser: { sizeLimit: '16kb' } } };
 
 const DONE = { ok: true };
 
@@ -21,6 +17,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: 'Method not allowed' });
   }
   if (!sameOrigin(req)) return res.status(403).json({ error: 'Cross-site request refused.' });
+
+  try {
+    // Each request stores a row and emails the owner, so cap it per caller and overall.
+    if (!(await limitByIp(req, res, { bucket: 'book', max: 5, windowMs: 60 * 60_000 }))) return;
+    const overall = await consume(
+      { bucket: 'book-all', max: 100, windowMs: 24 * 60 * 60_000 },
+      'all',
+    );
+    if (!overall.ok) {
+      res.setHeader('Retry-After', String(overall.retryAfterSeconds));
+      return res
+        .status(429)
+        .json({ error: 'Requests are paused for today. Please try again tomorrow.' });
+    }
+  } catch (err) {
+    console.error('[booking] rate limit failed', err);
+    return res
+      .status(500)
+      .json({ error: 'Could not send your request right now. Please try again later.' });
+  }
 
   const parsed = bookingRequestSchema.safeParse(req.body);
   if (!parsed.success) {

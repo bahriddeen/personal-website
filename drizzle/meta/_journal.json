@@ -36,6 +36,13 @@
       "when": 1794978991799,
       "tag": "0004_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794981707602,
+      "tag": "0005_rate_limits",
+      "breakpoints": true
     }
   ]
 }
