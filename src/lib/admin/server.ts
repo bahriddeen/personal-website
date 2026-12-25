@@ -43,11 +43,9 @@ export function withAdmin(handlers: Partial<Record<Method, NextApiHandler>>): Ne
       return await handler(req, res);
     } catch (err) {
       console.error(`[admin] ${req.method} ${req.url}`, err);
-      return res
-        .status(500)
-        .json({
-          error: 'Something went wrong on the server. Your change may not have been saved.',
-        });
+      return res.status(500).json({
+        error: 'Something went wrong on the server. Your change may not have been saved.',
+      });
     }
   };
 }

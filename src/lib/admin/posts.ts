@@ -14,7 +14,9 @@ export function toPostInput(data: z.infer<typeof postSchema>): PostInput {
  * where it is or was public: building the page of a scheduled post would cache a 404, which its
  * first readers would still get after the publish time.
  */
-export function pagesToRefresh(...versions: Array<Pick<Post, 'slug' | 'status' | 'publishedAt'>>): string[] {
+export function pagesToRefresh(
+  ...versions: Array<Pick<Post, 'slug' | 'status' | 'publishedAt'>>
+): string[] {
   const live = versions.filter((p) => displayStatus(p) === 'published');
   return live.length === 0 ? [] : [...new Set(['/blogs', ...live.map((p) => `/blogs/${p.slug}`)])];
 }

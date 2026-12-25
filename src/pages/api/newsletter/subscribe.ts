@@ -18,7 +18,8 @@ const bodySchema = z.object({
 /** One answer for every outcome, so the form does not reveal who is on the list. */
 const DONE = {
   ok: true,
-  message: 'Check your inbox for a link to confirm your subscription. If it is not there yet, it will follow.',
+  message:
+    'Check your inbox for a link to confirm your subscription. If it is not there yet, it will follow.',
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
