@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db/client';
 import { countQueuedConfirmations, sendQueuedConfirmations } from '@/lib/newsletter';
+import confirmRoute from '@/pages/api/newsletter/confirm';
 import subscribeRoute from '@/pages/api/newsletter/subscribe';
 import { freshDatabase } from './db';
 import { callRoute } from './http';
@@ -53,6 +54,18 @@ describe.skipIf(!up)('newsletter signup', () => {
     for (let i = 0; i < 6; i++) expect((await signUp('not an email')).status).toBe(400);
     for (let i = 0; i < 5; i++) expect((await signUp(`v${i}@example.com`)).status).toBe(200);
     expect((await signUp('v6@example.com')).status).toBe(429);
+  });
+
+  it('does not call a good confirmation link invalid while the database is failing', async () => {
+    const open = async () =>
+      (await callRoute(confirmRoute, { method: 'GET', query: { token: 'x' } })).headers.location;
+    expect(await open()).toBe('/newsletter?status=invalid');
+    await getDb().execute(sql`alter table subscribers rename to subscribers_away`);
+    try {
+      expect(await open()).toBe('/newsletter?status=error');
+    } finally {
+      await getDb().execute(sql`alter table subscribers_away rename to subscribers`);
+    }
   });
 
   it('sends waiting confirmations once each, however often sending stops', async () => {

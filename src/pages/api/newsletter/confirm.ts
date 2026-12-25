@@ -15,11 +15,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     console.error('[newsletter] rate limit failed', err);
   }
   const token = typeof req.query.token === 'string' ? req.query.token : '';
-  let ok = false;
+  let status = 'error';
   try {
-    ok = await confirmSubscription(token);
+    status = (await confirmSubscription(token)) ? 'confirmed' : 'invalid';
   } catch (err) {
     console.error('[newsletter] confirm failed', err);
   }
-  res.redirect(303, ok ? '/newsletter?status=confirmed' : '/newsletter?status=invalid');
+  res.redirect(303, `/newsletter?status=${status}`);
 }

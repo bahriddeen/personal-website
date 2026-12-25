@@ -94,6 +94,12 @@ export default function NewsletterPage({ site }: Props) {
         </p>
       </Panel>
     );
+  } else if (status === 'error') {
+    body = (
+      <Panel icon={<WarningCircle size={40} weight="fill" className="text-amber-500" aria-hidden="true" />} title="Something went wrong here">
+        <p>Your link could not be checked just now. Please open it again in a few minutes.</p>
+      </Panel>
+    );
   } else if (status === 'invalid') {
     body = (
       <Panel icon={<WarningCircle size={40} weight="fill" className="text-amber-500" aria-hidden="true" />} title="That link didn't work">

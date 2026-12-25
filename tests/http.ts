@@ -36,6 +36,11 @@ export async function callRoute(
     },
     send: (value: unknown) => res.json(value),
     revalidate: async (path: string) => onRevalidate(path),
+    redirect(code: number, url: string) {
+      answer.status = code;
+      answer.headers.location = url;
+      return res;
+    },
   } as unknown as NextApiResponse;
   await handler(req, res);
   return answer;
