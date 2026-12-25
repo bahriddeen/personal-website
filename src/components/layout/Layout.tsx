@@ -60,7 +60,7 @@ export function Layout({ site, seo, children }: LayoutProps) {
             )}
             {/* A page built last year still says so until it is rebuilt; React must not trip over it. */}
             <p className="dark:text-white" suppressHydrationWarning>
-              © {new Date().getFullYear()} {site.title}
+              © {new Date().getFullYear()} bahriddin.com
             </p>
           </div>
         </footer>
