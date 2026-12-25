@@ -9,7 +9,7 @@ import {
   listPublicPosts,
   type Post,
 } from '@/lib/db/queries';
-import { isoDay } from '@/lib/format';
+import { changedAt, isoDay } from '@/lib/format';
 import { renderMarkdown } from '@/lib/markdown';
 import { absoluteUrl, type SiteSettings } from '@/lib/site';
 
@@ -60,7 +60,7 @@ export default function PostPage({ site, post, html }: Props) {
         image,
         type: 'article',
         publishedTime: published,
-        modifiedTime: isoDay(post.updatedAt),
+        modifiedTime: isoDay(changedAt(post)),
         tags: post.tags,
         markdownPath: `${url}.md`,
         jsonLd: {
@@ -69,7 +69,7 @@ export default function PostPage({ site, post, html }: Props) {
           description: post.description,
           image: absoluteUrl(image),
           datePublished: published,
-          dateModified: isoDay(post.updatedAt),
+          dateModified: isoDay(changedAt(post)),
           author: { '@type': 'Person', name: site.author, url: absoluteUrl('/about') },
           publisher: { '@type': 'Person', name: site.author },
           mainEntityOfPage: { '@type': 'WebPage', '@id': absoluteUrl(url) },

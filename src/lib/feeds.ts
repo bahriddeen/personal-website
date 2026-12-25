@@ -4,7 +4,7 @@
  */
 import type { PageContent, Post, PostSummary, Project, Talk } from '@/lib/db/queries';
 import { KIND_LABELS, STAGE_LABELS } from '@/lib/projects';
-import { escapeXml, isoDay } from '@/lib/format';
+import { changedAt, escapeXml, isoDay } from '@/lib/format';
 import { SITE_URL, type SiteSettings } from '@/lib/site';
 
 const url = (path: string) => SITE_URL + path;
@@ -70,7 +70,7 @@ export function mdIndex(
       description: site.description,
       path: '/',
       mdPath: '/index.md',
-      lastUpdated: latestDay(posts.map((p) => p.updatedAt)) ?? today,
+      lastUpdated: latestDay(posts.map(changedAt)) ?? today,
     }) +
     [
       `# ${site.title}`,
@@ -129,7 +129,7 @@ export function mdBlogs(site: SiteSettings, posts: PostSummary[], today: string)
       description,
       path: '/blogs',
       mdPath: '/blogs.md',
-      lastUpdated: latestDay(posts.map((p) => p.updatedAt)) ?? today,
+      lastUpdated: latestDay(posts.map(changedAt)) ?? today,
     }) +
     [
       '# Blog',
@@ -151,7 +151,7 @@ export function mdPost(post: Post): string {
       description: post.description,
       path: `/blogs/${post.slug}`,
       mdPath: `/blogs/${post.slug}.md`,
-      lastUpdated: isoDay(post.updatedAt),
+      lastUpdated: isoDay(changedAt(post)),
       tags: post.tags,
     }) + `# ${post.title}\n\n${post.contentMd.trim()}\n`
   );
@@ -192,7 +192,7 @@ export function mdSitemap(site: SiteSettings, posts: PostSummary[], today: strin
       description: `Markdown sitemap for ${site.title}.`,
       path: '/sitemap.md',
       mdPath: '/sitemap.md',
-      lastUpdated: latestDay(posts.map((p) => p.updatedAt)) ?? today,
+      lastUpdated: latestDay(posts.map(changedAt)) ?? today,
     }) +
     [
       '# Sitemap',
@@ -317,7 +317,7 @@ export function sitemapXml(posts: PostSummary[], aboutDay: string | null): strin
       `    <priority>${priority}</priority>`,
       '  </url>',
     ].join('\n');
-  const latest = latestDay(posts.map((p) => p.updatedAt));
+  const latest = latestDay(posts.map(changedAt));
   const urls = [
     entry('/', latest, 'weekly', '1.0'),
     entry('/blogs', latest, 'weekly', '0.9'),
@@ -325,7 +325,7 @@ export function sitemapXml(posts: PostSummary[], aboutDay: string | null): strin
     entry('/talks', null, 'monthly', '0.8'),
     entry('/newsletter', null, 'yearly', '0.5'),
     entry('/book', null, 'monthly', '0.6'),
-    ...posts.map((p) => entry(`/blogs/${p.slug}`, isoDay(p.updatedAt), 'monthly', '0.7')),
+    ...posts.map((p) => entry(`/blogs/${p.slug}`, isoDay(changedAt(p)), 'monthly', '0.7')),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 }

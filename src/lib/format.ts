@@ -22,6 +22,11 @@ export function isoDay(value: string | Date): string {
   return zonedDay(new Date(value).getTime(), TIME_ZONE);
 }
 
+/** When a post last changed for readers: a scheduled post is last edited before it comes out. */
+export function changedAt(post: { publishedAt: string | null; updatedAt: string }): string {
+  return post.publishedAt && post.publishedAt > post.updatedAt ? post.publishedAt : post.updatedAt;
+}
+
 /** URL-safe slug: lowercase ASCII letters, digits and single hyphens. */
 export function slugify(input: string): string {
   return input

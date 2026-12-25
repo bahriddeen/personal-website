@@ -87,6 +87,12 @@ describe('RSS and sitemap', () => {
     expect(mdAbout(defaultSettings, 'Me', null)).not.toContain('last_updated');
   });
 
+  it('never says a scheduled post changed before it was published', () => {
+    const scheduled = { ...post, updatedAt: '2026-03-01T09:00:00.000Z' };
+    expect(mdPost(scheduled)).toContain('last_updated: "2026-03-26"');
+    expect(sitemapXml([scheduled], null)).not.toContain('2026-03-01');
+  });
+
   it('keeps the admin out of robots.txt and points at the sitemap', () => {
     const txt = robotsTxt();
     expect(txt).toContain('Disallow: /admin');
