@@ -162,33 +162,30 @@ export function campaignEmail(siteTitle: string, to: string, token: string, c: C
 
 /* ------------------------------------------------------------- operations */
 
-/** Whether a confirmation email went out, or the signup is waiting for email to be set up. */
-export type SubscribeOutcome = 'sent' | 'queued';
-
 /** Production without RESEND_API_KEY saves signups and sends their confirmations later. */
 function canSendNow(): boolean {
   return emailConfigured() || process.env.NODE_ENV === 'development';
 }
 
 /**
- * Starts (or restarts) a subscription and emails the confirmation link. Callers answer
- * the visitor the same way whatever happens here, so the form never reveals who is on
- * the list.
+ * Starts (or restarts) a subscription and emails the confirmation link. If that email cannot go
+ * out, the signup waits for "Send confirmation emails" in the admin. Callers answer the visitor
+ * the same way whatever happens here, so the form never reveals who is on the list.
  */
-export async function subscribe(rawEmail: string, siteTitle: string): Promise<SubscribeOutcome> {
+export async function subscribe(rawEmail: string, siteTitle: string): Promise<void> {
   const db = getDb();
   const email = normalizeEmail(rawEmail);
   const now = new Date();
   const sendNow = canSendNow();
   const [existing] = await db.select().from(subscribers).where(eq(subscribers.email, email)).limit(1);
 
-  if (existing?.status === 'active') return 'sent';
+  if (existing?.status === 'active') return;
   if (
     existing?.status === 'pending' &&
     existing.confirmSentAt &&
     now.getTime() - existing.confirmSentAt.getTime() < CONFIRM_RESEND_MS
   ) {
-    return 'sent';
+    return;
   }
 
   const confirmSentAt = sendNow ? now : null;
@@ -210,15 +207,19 @@ export async function subscribe(rawEmail: string, siteTitle: string): Promise<Su
       // A simultaneous signup (a double click, two tabs) stored this address first, with its own
       // token. Mailing ours would send a confirmation link that matches nobody, so leave the
       // other request to send the email.
-      return sendNow ? 'sent' : 'queued';
+      return;
     }
   }
-  if (!sendNow) return 'queued';
-  await sendEmails([confirmEmail(siteTitle, email, token)]);
-  return 'sent';
+  if (!sendNow) return;
+  try {
+    await sendEmails([confirmEmail(siteTitle, email, token)]);
+  } catch (err) {
+    console.error('[newsletter] confirmation not sent, the signup is waiting in the admin', err);
+    await db.update(subscribers).set({ confirmSentAt: null }).where(eq(subscribers.token, token));
+  }
 }
 
-/** Signups saved while email was not set up, still waiting for their first confirmation. */
+/** Signups whose confirmation email could not be sent yet (email not set up, or it failed). */
 export async function countQueuedConfirmations(): Promise<number> {
   const [row] = await getDb()
     .select({ n: count() })

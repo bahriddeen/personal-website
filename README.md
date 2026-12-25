@@ -122,9 +122,9 @@ Everything is done at `/admin` after signing in with GitHub.
   any published post once (the whole post; past 1,000 words, about the first half and a
   *Continue reading* button). People sign up from the form under every post, on `/blogs` and on
   `/newsletter`; they confirm by email first (double opt-in), and every email has a one-click
-  unsubscribe link. Without `RESEND_API_KEY`, production saves signups as waiting and Admin →
-  Newsletter offers *Send confirmation emails* once email is set up; development prints emails
-  to the server log instead. If a send stops part-way (the email plan's daily limit, an outage),
+  unsubscribe link. When a confirmation cannot be sent (no `RESEND_API_KEY`, the daily limit, an
+  outage), the signup is saved as waiting and Admin → Newsletter offers *Send confirmation
+  emails*; development without a key prints emails to the server log instead. If a send stops part-way (the email plan's daily limit, an outage),
   the post or email shows how many people have it and a *Continue* button that mails only the rest.
 - **Booking** — the `/book` page: heading, intro, call length, your time zone, the days and
   start times you take calls, minimum notice, how far ahead, days off, and the address new

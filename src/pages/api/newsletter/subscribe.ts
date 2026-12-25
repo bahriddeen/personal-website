@@ -14,10 +14,10 @@ const bodySchema = z.object({
   company: z.string().max(200).optional(),
 });
 
-const DONE = { ok: true, message: 'Check your inbox for a link to confirm your subscription.' };
-const QUEUED = {
+/** One answer for every outcome, so the form does not reveal who is on the list. */
+const DONE = {
   ok: true,
-  message: "Thanks, you're on the list. A confirmation email will follow.",
+  message: 'Check your inbox for a link to confirm your subscription. If it is not there yet, it will follow.',
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -62,8 +62,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     );
     if (!perAddress.ok) return res.status(200).json(DONE);
     const site = await getSettings();
-    const outcome = await subscribe(parsed.data.email, site.title);
-    return res.status(200).json(outcome === 'queued' ? QUEUED : DONE);
+    await subscribe(parsed.data.email, site.title);
+    return res.status(200).json(DONE);
   } catch (err) {
     console.error('[newsletter] subscribe failed', err);
     return res

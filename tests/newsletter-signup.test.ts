@@ -2,7 +2,9 @@ import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db/client';
 import { countQueuedConfirmations, sendQueuedConfirmations } from '@/lib/newsletter';
+import subscribeRoute from '@/pages/api/newsletter/subscribe';
 import { freshDatabase } from './db';
+import { callRoute } from './http';
 
 const up = await freshDatabase('newsletter_signup');
 
@@ -21,12 +23,30 @@ vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
   return Response.json({});
 });
 
+const signUp = (email: string, ip?: string) => callRoute(subscribeRoute, { body: { email }, ip });
+
 describe.skipIf(!up)('newsletter signup', () => {
   beforeEach(async () => {
     answer = () => true;
     delivered = [];
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    await getDb().execute(sql`truncate subscribers restart identity cascade`);
+    await getDb().execute(sql`truncate subscribers, rate_limits restart identity cascade`);
+  });
+
+  it('keeps a signup whose email could not be sent, without the visitor being told apart', async () => {
+    await getDb().execute(sql`insert into subscribers (email, token, status) values ('member@example.com', 't', 'active')`);
+
+    answer = () => 500;
+    const failed = await signUp('new@example.com');
+    expect(failed).toEqual(await signUp('member@example.com'));
+    expect(failed.status).toBe(200);
+    expect(await countQueuedConfirmations()).toBe(1);
+
+    // Trying again at once is not mistaken for a repeat of an email that went out.
+    answer = () => true;
+    expect(await signUp('new@example.com')).toEqual(failed);
+    expect(delivered).toEqual(['new@example.com']);
+    expect(await countQueuedConfirmations()).toBe(0);
   });
 
   it('sends waiting confirmations once each, however often sending stops', async () => {
