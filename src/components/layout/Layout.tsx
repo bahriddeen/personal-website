@@ -58,7 +58,8 @@ export function Layout({ site, seo, children }: LayoutProps) {
                 })}
               </ul>
             )}
-            <p className="dark:text-white">
+            {/* A page built last year still says so until it is rebuilt; React must not trip over it. */}
+            <p className="dark:text-white" suppressHydrationWarning>
               © {new Date().getFullYear()} {site.title}
             </p>
           </div>
