@@ -34,6 +34,32 @@ export const SOCIAL_ICONS: Record<SocialKind, Icon> = {
   website: Globe,
 };
 
+/** Row of small round icons, used in the footer and next to the owner's portrait. */
+export function SocialIcons({ links, className }: { links: SocialLink[]; className?: string }) {
+  if (links.length === 0) return null;
+  return (
+    <ul className={cn('flex flex-wrap gap-2', className)}>
+      {links.map((link, i) => {
+        const IconComponent = SOCIAL_ICONS[link.kind];
+        return (
+          <li key={`${i}-${link.url}`}>
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={link.label}
+              title={link.label}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-600 transition-all duration-200 hover:bg-zinc-200 active:scale-95 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+            >
+              <IconComponent size={20} weight="fill" aria-hidden="true" />
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Full-colour marks for the networks that have one; the rest fall back to Phosphor. */
 const BRAND_ICONS: Partial<Record<SocialKind, ComponentType<{ className?: string }>>> = {
   telegram: TelegramColor,
