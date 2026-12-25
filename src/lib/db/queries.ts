@@ -252,13 +252,15 @@ export async function deletePost(id: number): Promise<{ post: Post; redirectedFr
   });
 }
 
+/** Where an old post address moved to. Only for a public post: a draft's address stays private. */
 export async function getRedirect(fromSlug: string): Promise<string | null> {
   const [row] = await getDb()
-    .select()
+    .select({ toSlug: redirects.toSlug })
     .from(redirects)
-    .where(eq(redirects.fromSlug, fromSlug))
+    .innerJoin(posts, eq(posts.slug, redirects.toSlug))
+    .where(and(eq(redirects.fromSlug, fromSlug), isPublic))
     .limit(1);
-  return row ? row.toSlug : null;
+  return row?.toSlug ?? null;
 }
 
 /* ------------------------------------------------------------------ talks */
