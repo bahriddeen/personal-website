@@ -5,8 +5,10 @@ import pg from 'pg';
 import { databaseUrl } from './env.mjs';
 
 const pool = new pg.Pool({ connectionString: databaseUrl(), max: 1 });
+const run = () => migrate(drizzle(pool), { migrationsFolder: './drizzle' });
 try {
-  await migrate(drizzle(pool), { migrationsFolder: './drizzle' });
+  // Two builds of one push can migrate at the same moment. The one that loses finds nothing left to do.
+  await run().catch(run);
   console.log('Migrations applied.');
 } catch (err) {
   console.error('Migration failed:', err.message);
