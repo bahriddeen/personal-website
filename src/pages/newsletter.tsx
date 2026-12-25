@@ -5,13 +5,13 @@ import { useRouter } from 'next/router';
 import { useState, type ReactNode } from 'react';
 import { Layout, Section } from '@/components/layout/Layout';
 import { SubscribeForm } from '@/components/ui/SubscribeForm';
-import { getSettings } from '@/lib/db/queries';
+import { getPublicSettings } from '@/lib/db/queries';
 import type { SiteSettings } from '@/lib/site';
 
 type Props = { site: SiteSettings };
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
-  const site = await getSettings();
+  const site = await getPublicSettings();
   return { props: { site }, revalidate: 300 };
 };
 

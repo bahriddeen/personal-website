@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { subjectHash } from '@/lib/rate-limit';
@@ -80,6 +80,17 @@ describe('security headers', () => {
   it('does not commit subdomains to HTTPS', () => {
     const hsts = securityHeaders(true).find((h) => h.key === 'Strict-Transport-Security')!.value;
     expect(hsts).not.toMatch(/includeSubDomains|preload/i);
+  });
+});
+
+describe('public pages', () => {
+  it('never read the full settings, which hold the address booking requests are emailed to', () => {
+    const pages = readdirSync('src/pages', { recursive: true, encoding: 'utf8' }).filter(
+      (file) => file.endsWith('.tsx') && !file.startsWith('admin'),
+    );
+    expect(pages.length).toBeGreaterThan(8);
+    for (const file of pages)
+      expect(readFileSync(`src/pages/${file}`, 'utf8'), file).not.toMatch(/\bgetSettings\b/);
   });
 });
 

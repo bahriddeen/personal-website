@@ -5,7 +5,7 @@ import { Layout } from '@/components/layout/Layout';
 import {
   getPublicPost,
   getRedirect,
-  getSettings,
+  getPublicSettings,
   listPublicPosts,
   type Post,
 } from '@/lib/db/queries';
@@ -41,7 +41,7 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
     return { notFound: true, revalidate: 60 };
   }
 
-  const [site, html] = await Promise.all([getSettings(), renderMarkdown(post.contentMd)]);
+  const [site, html] = await Promise.all([getPublicSettings(), renderMarkdown(post.contentMd)]);
   return { props: { site, post, html }, revalidate: 300 };
 };
 

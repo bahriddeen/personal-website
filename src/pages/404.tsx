@@ -3,13 +3,13 @@ import type { GetStaticProps } from 'next';
 import Link from 'next/link';
 import { DotPattern } from '@/components/extra/DotPattern';
 import { Layout, Section } from '@/components/layout/Layout';
-import { getSettings } from '@/lib/db/queries';
+import { getPublicSettings } from '@/lib/db/queries';
 import type { SiteSettings } from '@/lib/site';
 
 type Props = { site: SiteSettings };
 
 export const getStaticProps: GetStaticProps<Props> = async () => ({
-  props: { site: await getSettings() },
+  props: { site: await getPublicSettings() },
   revalidate: 300,
 });
 

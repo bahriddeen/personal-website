@@ -1,7 +1,7 @@
 import type { GetStaticProps } from 'next';
 import { Intro, Projects } from '@/components/home/Intro';
 import { Layout } from '@/components/layout/Layout';
-import { getSettings, listPublishedProjects, type Project } from '@/lib/db/queries';
+import { getPublicSettings, listPublishedProjects, type Project } from '@/lib/db/queries';
 import { SITE_URL, absoluteUrl, type SiteSettings } from '@/lib/site';
 
 type Props = {
@@ -10,7 +10,7 @@ type Props = {
 };
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
-  const [site, projects] = await Promise.all([getSettings(), listPublishedProjects()]);
+  const [site, projects] = await Promise.all([getPublicSettings(), listPublishedProjects()]);
   return {
     props: { site, projects },
     revalidate: 300,

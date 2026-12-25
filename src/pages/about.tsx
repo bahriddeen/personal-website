@@ -1,7 +1,7 @@
 import type { GetStaticProps } from 'next';
 import { Layout, Section } from '@/components/layout/Layout';
 import { FollowBlock } from '@/components/ui/Social';
-import { getPage, getSettings } from '@/lib/db/queries';
+import { getPage, getPublicSettings } from '@/lib/db/queries';
 import { renderMarkdown } from '@/lib/markdown';
 import { ABOUT_CONTENT_CLASS } from '@/lib/about-style';
 import type { SiteSettings } from '@/lib/site';
@@ -12,7 +12,7 @@ type Props = {
 };
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
-  const [site, page] = await Promise.all([getSettings(), getPage('about')]);
+  const [site, page] = await Promise.all([getPublicSettings(), getPage('about')]);
   return { props: { site, html: await renderMarkdown(page.contentMd) }, revalidate: 300 };
 };
 

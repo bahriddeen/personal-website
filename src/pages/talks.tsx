@@ -4,7 +4,7 @@ import { Layout, Section } from '@/components/layout/Layout';
 import { TalkCard, TalkPlayer, TYPE_LABEL, TYPE_PLURAL } from '@/components/talks/Talks';
 import { FollowBlock } from '@/components/ui/Social';
 import { cn } from '@/lib/cn';
-import { getSettings, listTalks, type Talk, type TalkType } from '@/lib/db/queries';
+import { getPublicSettings, listTalks, type Talk, type TalkType } from '@/lib/db/queries';
 import type { SiteSettings } from '@/lib/site';
 
 type Props = {
@@ -13,7 +13,7 @@ type Props = {
 };
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
-  const [site, talks] = await Promise.all([getSettings(), listTalks()]);
+  const [site, talks] = await Promise.all([getPublicSettings(), listTalks()]);
   return { props: { site, talks }, revalidate: 300 };
 };
 

@@ -4,7 +4,7 @@ import { FeaturedPosts } from '@/components/blog/FeaturedPosts';
 import { Layout, Section } from '@/components/layout/Layout';
 import { SupportBlock } from '@/components/ui/Social';
 import { cn } from '@/lib/cn';
-import { getSettings, listPublicPosts, type PostSummary } from '@/lib/db/queries';
+import { getPublicSettings, listPublicPosts, type PostSummary } from '@/lib/db/queries';
 import { formatDate, isoDay } from '@/lib/format';
 import type { SiteSettings } from '@/lib/site';
 
@@ -14,7 +14,7 @@ type Props = {
 };
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
-  const [site, posts] = await Promise.all([getSettings(), listPublicPosts()]);
+  const [site, posts] = await Promise.all([getPublicSettings(), listPublicPosts()]);
   return { props: { site, posts }, revalidate: 300 };
 };
 

@@ -6,13 +6,13 @@ import { Layout, Section } from '@/components/layout/Layout';
 import { FollowBlock } from '@/components/ui/Social';
 import type { TakenCall } from '@/lib/booking';
 import { takenSlots } from '@/lib/booking-requests';
-import { getSettings } from '@/lib/db/queries';
+import { getPublicSettings } from '@/lib/db/queries';
 import type { SiteSettings } from '@/lib/site';
 
 type Props = { site: SiteSettings; taken: TakenCall[] };
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
-  const site = await getSettings();
+  const site = await getPublicSettings();
   const taken = site.booking.enabled ? await takenSlots() : [];
   // Admin changes regenerate the page at once; the timer only refreshes the taken slots.
   return { props: { site, taken }, revalidate: 300 };

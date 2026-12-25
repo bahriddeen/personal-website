@@ -414,6 +414,12 @@ export async function getSettings(): Promise<SiteSettings> {
   return withDefaults(row?.data);
 }
 
+/** For public pages, whose props anyone can read: leaves out where booking requests are emailed. */
+export async function getPublicSettings(): Promise<SiteSettings> {
+  const site = await getSettings();
+  return { ...site, booking: { ...site.booking, notifyEmail: '' } };
+}
+
 export async function saveSettings(data: SiteSettings): Promise<void> {
   await getDb()
     .insert(settings)
