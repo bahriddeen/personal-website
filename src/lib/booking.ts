@@ -176,8 +176,11 @@ export function availableSlots(cfg: BookingSettings, now: Date, taken: TakenCall
     const day = addDays(today, i);
     if (!days.has(weekday(day)) || blocked.has(day)) continue;
     for (const time of cfg.slots) {
-      const at = zonedInstant(day, time, cfg.timeZone);
-      if (at.getTime() >= earliest && isFree(at.getTime())) out.push(at);
+      const at = zonedInstant(day, time, cfg.timeZone).getTime();
+      if (at < earliest || !isFree(at)) continue;
+      // When clocks go forward an hour of that night does not exist, and neither do its slots.
+      const { hour, minute } = zoneParts(at, cfg.timeZone);
+      if (time === `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`) out.push(new Date(at));
     }
   }
   return out.sort((a, b) => a.getTime() - b.getTime());

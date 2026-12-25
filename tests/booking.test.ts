@@ -102,6 +102,21 @@ describe('available slots', () => {
     expect(callsOverlap(t, 45, t, 15)).toBe(true); // same start
   });
 
+  it('skips times that do not exist on the night clocks go forward', () => {
+    // New York, 8 March 2026: 2:00 is followed by 3:00.
+    const night = {
+      ...cfg,
+      timeZone: 'America/New_York',
+      weekdays: [0],
+      slots: ['01:30', '02:00', '02:30', '03:00'],
+      maxDaysAhead: 6,
+    };
+    expect(availableSlots(night, new Date('2026-03-03T12:00:00Z')).map((d) => d.toISOString())).toEqual([
+      '2026-03-08T06:30:00.000Z',
+      '2026-03-08T07:00:00.000Z',
+    ]);
+  });
+
   it('offers nothing when booking is off', () => {
     expect(availableSlots({ ...cfg, enabled: false }, now)).toEqual([]);
     expect(availableSlots({ ...cfg, slots: [] }, now)).toEqual([]);
