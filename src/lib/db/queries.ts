@@ -322,17 +322,23 @@ export async function listAllProjects(): Promise<Project[]> {
   return rows.map(toProject);
 }
 
-/** New projects go to the end of the carousel. */
+/**
+ * New projects go to the end of the carousel. Reading the last position and inserting after it
+ * are two steps, so a lock held until the transaction ends makes projects added at the same
+ * moment take turns instead of all being handed the same place.
+ */
 export async function createProject(input: ProjectInput): Promise<Project> {
-  const db = getDb();
-  const [{ next }] = await db
-    .select({ next: sql<number>`coalesce(max(${projects.position}), -1)::int + 1` })
-    .from(projects);
-  const [row] = await db
-    .insert(projects)
-    .values({ ...input, position: next })
-    .returning();
-  return toProject(row);
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('projects.position'))`);
+    const [row] = await tx
+      .insert(projects)
+      .values({
+        ...input,
+        position: sql`(select coalesce(max(${projects.position}), -1) + 1 from ${projects})`,
+      })
+      .returning();
+    return toProject(row);
+  });
 }
 
 export async function updateProject(id: number, input: ProjectInput): Promise<Project | null> {

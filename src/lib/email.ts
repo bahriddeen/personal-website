@@ -36,6 +36,9 @@ async function post(path: string, body: unknown): Promise<void> {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
+    // Without a limit, a stalled connection would hold the request (and, for a newsletter,
+    // the claim on the post or email) until the host kills the function.
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => '');

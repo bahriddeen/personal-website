@@ -40,10 +40,18 @@ type Props = {
   emailMode: 'real' | 'log' | 'off';
   /** The email body as sent, for an email that has already gone out. */
   sentHtml: string | null;
+  /** A send that was cut off part-way (see lib/campaign-state.ts): editable and sendable again. */
+  interrupted?: boolean;
 };
 
 /** Write, test and send a newsletter email that is not a blog post. */
-export function CampaignEditor({ initial, activeSubscribers, emailMode, sentHtml: initialSentHtml }: Props) {
+export function CampaignEditor({
+  initial,
+  activeSubscribers,
+  emailMode,
+  sentHtml: initialSentHtml,
+  interrupted = false,
+}: Props) {
   const router = useRouter();
   const [campaign, setCampaign] = useState<Campaign | null>(initial);
   const [form, setForm] = useState<Form>(() => formFrom(initial));
@@ -57,7 +65,8 @@ export function CampaignEditor({ initial, activeSubscribers, emailMode, sentHtml
   const [busy, setBusy] = useState<null | 'save' | 'test' | 'send' | 'delete'>(null);
   const [message, setMessage] = useState<Message>(null);
 
-  const editable = !campaign || campaign.status === 'draft';
+  const wasInterrupted = interrupted && campaign?.status === 'sending';
+  const editable = !campaign || campaign.status === 'draft' || wasInterrupted;
   const dirty = editable && JSON.stringify(form) !== savedSnapshot;
   const allowLeave = useUnsavedChangesWarning(dirty);
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -140,12 +149,17 @@ export function CampaignEditor({ initial, activeSubscribers, emailMode, sentHtml
       );
       const now = new Date().toISOString();
       setCampaign({ ...saved, status: 'sent', recipients, sentAt: now, updatedAt: now });
-      // Show it read-only, exactly as it went out.
-      const { html } = await adminFetch<{ html: string }>('/api/admin/campaigns/preview', 'POST', {
-        markdown: saved.bodyMd,
-      });
-      setSentHtml(html);
       setMessage({ kind: 'ok', text: `Sent to ${recipients} ${recipients === 1 ? 'subscriber' : 'subscribers'}.` });
+      // Show it read-only, exactly as it went out. The email is already gone, so a failure to
+      // draw this copy must not be reported as a failed send.
+      try {
+        const { html } = await adminFetch<{ html: string }>('/api/admin/campaigns/preview', 'POST', {
+          markdown: saved.bodyMd,
+        });
+        setSentHtml(html);
+      } catch {
+        setSentHtml('<p>The sent copy could not be shown here. Reload the page to see it.</p>');
+      }
     });
 
   const onDelete = () => {
@@ -172,9 +186,11 @@ export function CampaignEditor({ initial, activeSubscribers, emailMode, sentHtml
               ? 'Not saved yet. Emails go to subscribers only; they never appear on the site.'
               : campaign.status === 'sent'
                 ? `Sent ${campaign.sentAt ? formatDate(campaign.sentAt) : ''} to ${campaign.recipients} ${campaign.recipients === 1 ? 'subscriber' : 'subscribers'}.`
-                : campaign.status === 'sending'
-                  ? 'Sending now…'
-                  : 'Draft — not sent yet.'}
+                : wasInterrupted
+                  ? 'A send of this email was cut off. Some subscribers may already have it: check your Resend log before sending again.'
+                  : campaign.status === 'sending'
+                    ? 'Sending now…'
+                    : 'Draft — not sent yet.'}
             {dirty && <span className="ml-2 font-medium text-amber-700 dark:text-amber-400">· Unsaved changes</span>}
           </p>
         </div>

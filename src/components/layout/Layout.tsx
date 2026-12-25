@@ -39,10 +39,10 @@ export function Layout({ site, seo, children }: LayoutProps) {
           <div className="fade flex w-full max-w-[640px] animate-fade flex-col items-center justify-center gap-6">
             {site.links.length > 0 && (
               <ul className="flex flex-wrap justify-center gap-2">
-                {site.links.map((link) => {
+                {site.links.map((link, i) => {
                   const IconComponent = SOCIAL_ICONS[link.kind];
                   return (
-                    <li key={link.url}>
+                    <li key={`${i}-${link.url}`}>
                       <a
                         href={link.url}
                         target="_blank"

@@ -18,9 +18,9 @@ export function Intro({ site }: { site: SiteSettings }) {
 
       {site.marquee.length > 0 && (
         <Marquee className="fade mt-10 animate-fadeLg" duration={Math.max(18, site.marquee.length * 4)}>
-          {site.marquee.map((word) => (
+          {site.marquee.map((word, i) => (
             <span
-              key={word}
+              key={`${i}-${word}`}
               className="flex items-center whitespace-nowrap text-sm font-medium text-zinc-500 dark:text-zinc-400"
             >
               <span className="px-5">{word}</span>

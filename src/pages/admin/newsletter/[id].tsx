@@ -4,6 +4,7 @@ import { CampaignEditor } from '@/components/admin/CampaignEditor';
 import { emailMode } from '@/lib/admin/campaign-page';
 import { adminPage } from '@/lib/admin/server';
 import { countActiveSubscribers, getCampaign, type Campaign } from '@/lib/campaigns';
+import { isStaleSending } from '@/lib/campaign-state';
 import { renderEmailMarkdown } from '@/lib/email-markdown';
 
 type Props = {
@@ -11,6 +12,8 @@ type Props = {
   activeSubscribers: number;
   emailMode: 'real' | 'log' | 'off';
   sentHtml: string | null;
+  /** A send that was cut off part-way: the email can be edited and sent again. */
+  interrupted: boolean;
 };
 
 export const getServerSideProps: GetServerSideProps<Props> = (ctx) =>
@@ -22,10 +25,12 @@ export const getServerSideProps: GetServerSideProps<Props> = (ctx) =>
       countActiveSubscribers(),
       campaign.status === 'draft' ? null : renderEmailMarkdown(campaign.bodyMd),
     ]);
-    return { props: { campaign, activeSubscribers, emailMode: emailMode(), sentHtml } };
+    return {
+      props: { campaign, activeSubscribers, emailMode: emailMode(), sentHtml, interrupted: isStaleSending(campaign) },
+    };
   });
 
-export default function EditCampaignPage({ campaign, activeSubscribers, emailMode, sentHtml }: Props) {
+export default function EditCampaignPage({ campaign, activeSubscribers, emailMode, sentHtml, interrupted }: Props) {
   return (
     <AdminShell title={campaign.subject || 'Email'} wide>
       <CampaignEditor
@@ -34,6 +39,7 @@ export default function EditCampaignPage({ campaign, activeSubscribers, emailMod
         activeSubscribers={activeSubscribers}
         emailMode={emailMode}
         sentHtml={sentHtml}
+        interrupted={interrupted}
       />
     </AdminShell>
   );

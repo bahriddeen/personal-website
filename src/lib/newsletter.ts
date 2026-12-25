@@ -165,10 +165,17 @@ export async function subscribe(rawEmail: string, siteTitle: string): Promise<Su
       .where(eq(subscribers.id, existing.id));
   } else {
     token = newToken();
-    await db
+    const inserted = await db
       .insert(subscribers)
       .values({ email, token, status: 'pending', confirmSentAt })
-      .onConflictDoNothing({ target: subscribers.email });
+      .onConflictDoNothing({ target: subscribers.email })
+      .returning({ id: subscribers.id });
+    if (inserted.length === 0) {
+      // A simultaneous signup (a double click, two tabs) stored this address first, with its own
+      // token. Mailing ours would send a confirmation link that matches nobody, so leave the
+      // other request to send the email.
+      return sendNow ? 'sent' : 'queued';
+    }
   }
   if (!sendNow) return 'queued';
   await sendEmails([confirmEmail(siteTitle, email, token)]);

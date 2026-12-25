@@ -47,6 +47,7 @@ export function CommandPalette() {
         } else {
           restoreFocus.current = document.activeElement as HTMLElement | null;
           setActive(0);
+          setFailed(false); // try the index again if the last attempt failed
           setOpen(true);
         }
       } else if (e.key === 'Escape' && open) {
@@ -57,6 +58,7 @@ export function CommandPalette() {
     const onOpenRequest = () => {
       restoreFocus.current = document.activeElement as HTMLElement | null;
       setActive(0);
+      setFailed(false);
       setOpen(true);
     };
     window.addEventListener('keydown', onKey);
@@ -78,7 +80,7 @@ export function CommandPalette() {
   }, [open]);
 
   useEffect(() => {
-    if (!open || items) return;
+    if (!open || items || failed) return;
     let cancelled = false;
     fetch('/api/search-index')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
@@ -87,7 +89,7 @@ export function CommandPalette() {
     return () => {
       cancelled = true;
     };
-  }, [open, items]);
+  }, [open, items, failed]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

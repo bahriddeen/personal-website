@@ -2,8 +2,9 @@
  * Newsletter emails written on their own (announcements, updates, offers): not blog posts and
  * never shown on the site. Drafted and sent from Admin → Newsletter to every active subscriber.
  */
-import { and, count, desc, eq, ilike, inArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, lt, or, sql } from 'drizzle-orm';
 import { clampPage, containsPattern, type ListPage, type ListQuery } from '@/lib/admin/paging';
+import { STALE_SENDING_MS, isStaleSending } from '@/lib/campaign-state';
 import { getDb } from '@/lib/db/client';
 import { CAMPAIGN_STATUSES, campaigns, subscribers } from '@/lib/db/schema';
 import { sendEmails } from '@/lib/email';
@@ -119,12 +120,24 @@ export type CampaignResult =
 const GONE = 'This email no longer exists.';
 const LOCKED = 'This email has already been sent, so it can no longer be changed.';
 
+/**
+ * Emails that can still be changed, deleted or sent: drafts, and ones whose send was cut off
+ * (see lib/campaign-state.ts). The database decides, in the same statement that changes the row.
+ */
+function isOpen() {
+  return or(
+    eq(campaigns.status, 'draft'),
+    and(eq(campaigns.status, 'sending'), lt(campaigns.updatedAt, new Date(Date.now() - STALE_SENDING_MS))),
+  );
+}
+
 /** Only drafts can be edited: once an email has gone out, it stays as it was sent. */
 export async function updateCampaign(id: number, input: CampaignInput): Promise<CampaignResult> {
   const [row] = await getDb()
     .update(campaigns)
-    .set({ ...input, updatedAt: new Date() })
-    .where(and(eq(campaigns.id, id), eq(campaigns.status, 'draft')))
+    // An interrupted send goes back to being a draft once it is edited.
+    .set({ ...input, status: 'draft', updatedAt: new Date() })
+    .where(and(eq(campaigns.id, id), isOpen()))
     .returning();
   if (row) return { ok: true, campaign: toCampaign(row) };
   return (await getCampaign(id))
@@ -136,7 +149,7 @@ export async function updateCampaign(id: number, input: CampaignInput): Promise<
 export async function deleteCampaign(id: number): Promise<{ ok: true } | { ok: false; status: 404 | 409; error: string }> {
   const rows = await getDb()
     .delete(campaigns)
-    .where(and(eq(campaigns.id, id), eq(campaigns.status, 'draft')))
+    .where(and(eq(campaigns.id, id), isOpen()))
     .returning({ id: campaigns.id });
   if (rows.length > 0) return { ok: true };
   return (await getCampaign(id))
@@ -175,7 +188,10 @@ export async function sendCampaign(
   const db = getDb();
   const current = await getCampaign(id);
   if (!current) return { ok: false, status: 404, error: GONE };
-  if (current.status !== 'draft') return { ok: false, status: 409, error: 'This email has already been sent.' };
+  if (current.status === 'sending' && !isStaleSending(current)) {
+    return { ok: false, status: 409, error: 'This email is already being sent.' };
+  }
+  if (current.status === 'sent') return { ok: false, status: 409, error: 'This email has already been sent.' };
   const problem = sendProblem(current);
   if (problem) return { ok: false, status: 400, error: problem };
   const list = await activeSubscribers();
@@ -184,7 +200,7 @@ export async function sendCampaign(
   const [claimed] = await db
     .update(campaigns)
     .set({ status: 'sending', updatedAt: new Date() })
-    .where(and(eq(campaigns.id, id), eq(campaigns.status, 'draft')))
+    .where(and(eq(campaigns.id, id), isOpen()))
     .returning();
   if (!claimed) return { ok: false, status: 409, error: 'This email is already being sent.' };
 

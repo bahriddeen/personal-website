@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { campaignSchema, campaignSendSchema } from '@/lib/admin/validation';
+import { STALE_SENDING_MS, isStaleSending } from '@/lib/campaign-state';
 import { sendProblem } from '@/lib/campaigns';
 import { EMAIL_STYLES, renderEmailMarkdown } from '@/lib/email-markdown';
 import { campaignEmail, emailLayout } from '@/lib/newsletter';
@@ -98,5 +99,21 @@ describe('campaign input', () => {
     expect(campaignSendSchema.safeParse({ to: 'test', email: 'nope' }).success).toBe(false);
     expect(campaignSendSchema.safeParse({ to: 'test' }).success).toBe(false);
     expect(campaignSendSchema.safeParse({ to: 'everyone' }).success).toBe(false);
+  });
+});
+
+describe('interrupted sends', () => {
+  const now = Date.parse('2026-01-01T12:00:00Z');
+  const at = (msAgo: number) => new Date(now - msAgo).toISOString();
+
+  it('treats an email as cut off only after it has been "sending" for a long while', () => {
+    expect(isStaleSending({ status: 'sending', updatedAt: at(60_000) }, now)).toBe(false);
+    expect(isStaleSending({ status: 'sending', updatedAt: at(STALE_SENDING_MS - 1) }, now)).toBe(false);
+    expect(isStaleSending({ status: 'sending', updatedAt: at(STALE_SENDING_MS + 1) }, now)).toBe(true);
+  });
+
+  it('never calls a draft or a sent email cut off, however old', () => {
+    expect(isStaleSending({ status: 'draft', updatedAt: at(10 * STALE_SENDING_MS) }, now)).toBe(false);
+    expect(isStaleSending({ status: 'sent', updatedAt: at(10 * STALE_SENDING_MS) }, now)).toBe(false);
   });
 });
