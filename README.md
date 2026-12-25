@@ -117,7 +117,8 @@ Everything is done at `/admin` after signing in with GitHub.
   stage, your role, year and an image.
 - **Newsletter** — subscribers (search, filter, CSV export), *Emails* written just for
   subscribers (*New email*: subject, preview text, Markdown body), and *Send a post* to email
-  any published post once. People sign up from the form under every post, on `/blogs` and on
+  any published post once (the whole post; past 1,000 words, about the first half and a
+  *Continue reading* button). People sign up from the form under every post, on `/blogs` and on
   `/newsletter`; they confirm by email first (double opt-in), and every email has a one-click
   unsubscribe link. Without `RESEND_API_KEY`, production saves signups as waiting and Admin →
   Newsletter offers *Send confirmation emails* once email is set up; development prints emails

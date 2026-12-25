@@ -35,15 +35,19 @@ export function isValidSlug(slug: string): boolean {
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 80;
 }
 
-/** Reading time in whole minutes at 200 words per minute, minimum 1. */
-export function readingTime(markdown: string): number {
+/** Words a reader sees in Markdown: no image addresses, link targets or formatting marks. */
+export function wordCount(markdown: string): number {
   const text = markdown
     .replace(/```[\s\S]*?```/g, (block) => block.replace(/```\w*/g, ' '))
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[#>*_`~|-]/g, ' ');
-  const words = text.split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.ceil(words / 200));
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+/** Reading time in whole minutes at 200 words per minute, minimum 1. */
+export function readingTime(markdown: string): number {
+  return Math.max(1, Math.ceil(wordCount(markdown) / 200));
 }
 
 /** Extract the 11-character video id from the common YouTube URL shapes. */

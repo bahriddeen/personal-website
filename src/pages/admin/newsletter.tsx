@@ -478,7 +478,7 @@ function IssueList({
         Send a post
       </h2>
       <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-        Each published post can be emailed once. The email has the title, description and a link to the post.
+        Each published post can be emailed once. The email holds the whole post, or about the first half with a “Continue reading” button when it is longer than 1,000 words.
         {activeSubscribers === 0 && ' Sending is available once someone has confirmed their subscription.'}
       </p>
       {message && (

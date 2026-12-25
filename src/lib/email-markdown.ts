@@ -12,6 +12,7 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
+import { wordCount } from '@/lib/format';
 import { absoluteUrl } from '@/lib/site';
 
 const TEXT = 'font-size:15px;line-height:1.6;color:#3f3f46';
@@ -93,4 +94,29 @@ const processor = unified()
 
 export async function renderEmailMarkdown(markdown: string): Promise<string> {
   return String(await processor.process(markdown));
+}
+
+const blockParser = unified().use(remarkParse).use(remarkGfm);
+
+/**
+ * The part of a post to put in an email. Up to `maxWords` the whole post goes; past that, the
+ * top-level blocks (paragraphs, lists, code blocks…) up to about half the words, so nothing is
+ * cut mid-sentence or mid-block.
+ */
+export function emailExcerpt(markdown: string, maxWords: number): { markdown: string; truncated: boolean } {
+  const total = wordCount(markdown);
+  if (total <= maxWords) return { markdown, truncated: false };
+  let words = 0;
+  for (const block of blockParser.parse(markdown).children) {
+    const end = block.position?.end.offset;
+    if (end === undefined) continue;
+    words += wordCount(markdown.slice(block.position!.start.offset, end));
+    if (words >= total / 2) {
+      const rest = markdown.slice(end);
+      // Nothing worth a "continue" link after this block: send it all.
+      if (!rest.trim()) break;
+      return { markdown: markdown.slice(0, end), truncated: true };
+    }
+  }
+  return { markdown, truncated: false };
 }

@@ -4,6 +4,7 @@ import { clampPage, containsPattern, type ListPage, type ListQuery } from '@/lib
 import { getDb } from '@/lib/db/client';
 import { newsletterIssues, posts, subscribers } from '@/lib/db/schema';
 import { emailConfigured, escapeHtml, sendEmails, type EmailMessage } from '@/lib/email';
+import { emailExcerpt, renderEmailMarkdown } from '@/lib/email-markdown';
 import { SITE_URL, absoluteUrl } from '@/lib/site';
 
 /** A pending address gets at most one confirmation email per window. */
@@ -70,11 +71,45 @@ ${button(link, 'Confirm subscription')}`,
   };
 }
 
-export type IssuePost = { title: string; description: string; slug: string };
+/** Posts up to this many words (about a 5-minute read) are emailed whole; longer ones about half. */
+export const FULL_POST_MAX_WORDS = 1000;
+
+export type IssuePost = {
+  title: string;
+  description: string;
+  slug: string;
+  /** What goes in the email, as Markdown (the plain-text part) and rendered (see preparePost). */
+  bodyMd: string;
+  bodyHtml: string;
+  /** Only part of the post is in the email. */
+  truncated: boolean;
+};
+
+/** Renders a post for email once, before it is sent to each subscriber. */
+export async function preparePost(post: {
+  title: string;
+  description: string;
+  slug: string;
+  contentMd: string;
+}): Promise<IssuePost> {
+  const { markdown, truncated } = emailExcerpt(post.contentMd, FULL_POST_MAX_WORDS);
+  return {
+    title: post.title,
+    description: post.description,
+    slug: post.slug,
+    bodyMd: markdown,
+    bodyHtml: await renderEmailMarkdown(markdown),
+    truncated,
+  };
+}
 
 export function postEmail(siteTitle: string, to: string, token: string, post: IssuePost): EmailMessage {
   const url = absoluteUrl(`/blogs/${post.slug}`);
+  const host = new URL(SITE_URL).host;
   const unsubscribe = unsubscribePageUrl(token);
+  const more = post.truncated
+    ? `<div style="margin-top:8px">${button(url, `Continue reading on ${host}`)}</div>`
+    : `<p style="margin:24px 0 0;font-size:14px;color:#71717a"><a href="${escapeHtml(url)}" style="color:#71717a">Read on ${escapeHtml(host)}</a></p>`;
   return {
     to,
     subject: post.title,
@@ -84,13 +119,13 @@ export function postEmail(siteTitle: string, to: string, token: string, post: Is
     },
     html: emailLayout(
       siteTitle,
-      `<p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#71717a;text-transform:uppercase;letter-spacing:.04em">New post</p>
-<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3">${escapeHtml(post.title)}</h1>
-${post.description ? `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#52525b">${escapeHtml(post.description)}</p>` : ''}
-${button(url, 'Read the post')}`,
+      `<h1 style="margin:0 0 20px;font-size:24px;line-height:1.3;color:#18181b">${escapeHtml(post.title)}</h1>
+${post.bodyHtml}
+${more}`,
       `You're getting this because you subscribed at ${escapeHtml(SITE_URL)}. <a href="${escapeHtml(unsubscribe)}" style="color:#71717a">Unsubscribe</a>.`,
+      post.description,
     ),
-    text: `${post.title}\n\n${post.description ? `${post.description}\n\n` : ''}Read it: ${url}\n\n--\nUnsubscribe: ${unsubscribe}`,
+    text: `${post.title}\n\n${post.bodyMd.trim()}\n\n${post.truncated ? 'Continue reading' : 'Read on the site'}: ${url}\n\n--\nUnsubscribe: ${unsubscribe}`,
   };
 }
 
@@ -460,7 +495,8 @@ export async function sendPostToSubscribers(postId: number, siteTitle: string): 
       .select({ email: subscribers.email, token: subscribers.token })
       .from(subscribers)
       .where(eq(subscribers.status, 'active'));
-    const sent = await sendEmails(list.map((s) => postEmail(siteTitle, s.email, s.token, post)));
+    const issue = await preparePost(post);
+    const sent = await sendEmails(list.map((s) => postEmail(siteTitle, s.email, s.token, issue)));
     await db
       .update(newsletterIssues)
       .set({ recipients: sent, sentAt: new Date() })
