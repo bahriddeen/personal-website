@@ -2,11 +2,11 @@ import type { GetServerSideProps } from 'next';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { AdminShell, Btn, Field, Notice, inputClass, type Message } from '@/components/admin/AdminShell';
-import { adminFetch, afterSave, uploadImage } from '@/lib/admin/client';
+import { adminFetch, afterSave, shrinkPhoto, uploadImage } from '@/lib/admin/client';
 import { adminPage } from '@/lib/admin/server';
 import { useUnsavedChangesWarning } from '@/lib/admin/use-unsaved-changes';
 import { getSettings } from '@/lib/db/queries';
-import type { SiteSettings, SocialKind, SocialLink } from '@/lib/site';
+import { MAX_PHOTOS, type SitePhoto, type SiteSettings, type SocialKind, type SocialLink } from '@/lib/site';
 
 type Props = { settings: SiteSettings };
 
@@ -35,6 +35,7 @@ export default function AdminSettingsPage({ settings }: Props) {
   const [message, setMessage] = useState<Message>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const avatarInput = useRef<HTMLInputElement>(null);
+  const photosInput = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof SiteSettings>(key: K, value: SiteSettings[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -42,6 +43,12 @@ export default function AdminSettingsPage({ settings }: Props) {
     set(
       'links',
       form.links.map((l, i) => (i === index ? { ...l, ...patch } : l)),
+    );
+
+  const setPhoto = (index: number, patch: Partial<SitePhoto>) =>
+    set(
+      'photos',
+      form.photos.map((p, i) => (i === index ? { ...p, ...patch } : p)),
     );
 
   async function save() {
@@ -92,6 +99,28 @@ export default function AdminSettingsPage({ settings }: Props) {
     try {
       const { url } = await uploadImage(file);
       set('avatarUrl', url);
+    } catch (err) {
+      setMessage({ kind: 'error', text: (err as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function uploadPhotos(files: File[]) {
+    if (files.length === 0) return;
+    const room = MAX_PHOTOS - form.photos.length;
+    if (files.length > room) {
+      setMessage({ kind: 'error', text: `There is room for ${room} more (${MAX_PHOTOS} in all). Pick fewer photos.` });
+      return;
+    }
+    setBusy('photos');
+    setMessage(null);
+    try {
+      // One at a time, each added as it arrives, so a failure keeps the ones before it.
+      for (const file of files) {
+        const { url } = await uploadImage(await shrinkPhoto(file));
+        setForm((f) => ({ ...f, photos: [...f.photos, { url, alt: '' }] }));
+      }
     } catch (err) {
       setMessage({ kind: 'error', text: (err as Error).message });
     } finally {
@@ -210,6 +239,43 @@ export default function AdminSettingsPage({ settings }: Props) {
               Add link
             </Btn>
           )}
+        </section>
+
+        <section className={card} aria-labelledby="settings-photos">
+          <h2 id="settings-photos" className="mb-1 text-lg font-semibold">Photos</h2>
+          <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
+            The moving strip above your projects on the home page, up to {MAX_PHOTOS} photos. They are cropped to a square.
+            Remove them all to hide the strip.
+          </p>
+          <ul className="flex flex-col gap-3">
+            {form.photos.map((photo, i) => (
+              <li key={photo.url} className="flex items-center gap-3">
+                <img src={photo.url} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg border border-zinc-200 object-cover dark:border-zinc-700" />
+                <input aria-label={`Photo ${i + 1} description`} className={`${inputClass} min-w-0 flex-1`} placeholder="What it shows, for people who cannot see it" value={photo.alt} maxLength={200} onChange={(e) => setPhoto(i, { alt: e.target.value })} />
+                <Btn onClick={() => set('photos', form.photos.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`}>
+                  Remove
+                </Btn>
+              </li>
+            ))}
+          </ul>
+          {form.photos.length < MAX_PHOTOS && (
+            <Btn className={form.photos.length > 0 ? 'mt-3' : undefined} onClick={() => photosInput.current?.click()} disabled={busy !== null}>
+              {busy === 'photos' ? 'Uploading…' : 'Add photos'}
+            </Btn>
+          )}
+          <input
+            ref={photosInput}
+            type="file"
+            multiple
+            accept="image/*"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => {
+              void uploadPhotos([...(e.target.files ?? [])]);
+              e.target.value = '';
+            }}
+          />
         </section>
 
         <section className={card} aria-labelledby="settings-projects">

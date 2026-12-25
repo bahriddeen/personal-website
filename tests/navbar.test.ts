@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { settingsSchema } from '@/lib/admin/validation';
-import { defaultSettings, withDefaults } from '@/lib/site';
+import { MAX_PHOTOS, defaultSettings, withDefaults } from '@/lib/site';
 
 const parse = (patch: object) => settingsSchema.safeParse({ ...defaultSettings, ...patch });
 
@@ -26,6 +26,19 @@ describe('chat button setting', () => {
     expect(parse({ chat: { label: 'x', url: 'javascript:alert(1)' } }).success).toBe(false);
     expect(parse({ chat: { label: 'x', url: '@abc' } }).success).toBe(false);
     expect(parse({ chat: { label: 'x'.repeat(25), url: '' } }).success).toBe(false);
+  });
+});
+
+describe('home page photos setting', () => {
+  it('is empty for settings saved before it existed', () => {
+    expect(withDefaults({ title: 'Me' }).photos).toEqual([]);
+  });
+
+  it('accepts uploads and https photos, but not javascript: ones or more than the limit', () => {
+    const photo = { url: '/uploads/a.jpg', alt: '' };
+    expect(parse({ photos: [photo, { url: 'https://example.com/b.jpg', alt: 'A lake' }] }).success).toBe(true);
+    expect(parse({ photos: [{ url: 'javascript:alert(1)', alt: '' }] }).success).toBe(false);
+    expect(parse({ photos: Array(MAX_PHOTOS + 1).fill(photo) }).success).toBe(false);
   });
 });
 

@@ -1,5 +1,6 @@
 import type { GetStaticProps } from 'next';
 import { Intro, Projects } from '@/components/home/Intro';
+import { Photos } from '@/components/home/Photos';
 import { Layout } from '@/components/layout/Layout';
 import { getPublicSettings, listPublishedProjects, type Project } from '@/lib/db/queries';
 import { SITE_URL, absoluteUrl, type SiteSettings } from '@/lib/site';
@@ -41,6 +42,7 @@ export default function HomePage({ site, projects }: Props) {
       }}
     >
       <Intro site={site} />
+      <Photos photos={site.photos} />
       <Projects projects={projects} />
     </Layout>
   );

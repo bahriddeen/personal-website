@@ -51,6 +51,31 @@ export async function uploadImage(file: File): Promise<UploadedImage> {
 }
 
 /**
+ * Re-encodes a photo in the browser, at most 1600px on its long side. Phone photos are often over
+ * the upload limit, and the original file can carry the GPS position where it was taken.
+ */
+export async function shrinkPhoto(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error(`“${file.name}” could not be opened as an image. Save it as JPEG and try again.`);
+  });
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // JPEG has no transparency; without this, see-through areas turn black.
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  }
+  bitmap.close();
+  const blob = ctx && (await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85)));
+  if (!blob) throw new Error(`“${file.name}” could not be prepared for upload.`);
+  return new File([blob], file.name, { type: 'image/jpeg' });
+}
+
+/**
  * What a form shows once its save returns: the stored values, except for fields changed while
  * the save was on its way, which would otherwise be overwritten and lost.
  */

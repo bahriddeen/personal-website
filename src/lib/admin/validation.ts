@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { UPLOAD_MARKER } from '@/lib/admin/markdown-edit';
 import { POST_STATUSES, PROJECT_KINDS, PROJECT_STAGES, TALK_TYPES } from '@/lib/db/schema';
 import { isValidSlug } from '@/lib/format';
+import { MAX_PHOTOS } from '@/lib/site';
 import { DURATIONS, MESSAGE_MAX, MESSAGE_MIN, SLOT_CHOICES, isTimeZone } from '@/lib/booking';
 
 /** Web address: absolute http(s) only, so a `javascript:` URL can never be stored. */
@@ -141,6 +142,7 @@ export const settingsSchema = z.object({
     url: telegramLink,
   }),
   marquee: z.array(z.string().trim().min(1).max(40)).max(20),
+  photos: z.array(z.object({ url: imageRef, alt: z.string().trim().max(200) })).max(MAX_PHOTOS),
 });
 
 export const bookingSettingsSchema = z.object({

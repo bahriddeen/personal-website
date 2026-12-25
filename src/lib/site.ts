@@ -11,6 +11,15 @@ export type SocialLink = {
   url: string;
 };
 
+export type SitePhoto = {
+  /** Absolute URL or a path under /public. */
+  url: string;
+  /** What the photo shows, for people who cannot see it. May be empty. */
+  alt: string;
+};
+
+export const MAX_PHOTOS = 20;
+
 export type SiteSettings = {
   /** Shown in the header and used as the site name in meta tags. */
   title: string;
@@ -37,6 +46,8 @@ export type SiteSettings = {
   };
   /** Words for the scrolling strip on the home page. */
   marquee: string[];
+  /** The moving photo strip on the home page. Empty hides it. */
+  photos: SitePhoto[];
   /** The /book request form. Edited in Admin → Booking. */
   booking: BookingSettings;
 };
@@ -64,6 +75,7 @@ export const defaultSettings: SiteSettings = {
   ],
   chat: { label: "Let's chat", url: 'https://t.me/md_bahriddin' },
   marquee: ['PLACEHOLDER', 'TypeScript', 'React', 'Next.js', 'Node.js', 'PostgreSQL', 'Swift'],
+  photos: [],
   booking: defaultBooking,
 };
 
@@ -77,6 +89,7 @@ export function withDefaults(stored: Partial<SiteSettings> | null | undefined): 
     links: Array.isArray(s.links) ? s.links : defaultSettings.links,
     chat: { ...defaultSettings.chat, ...(s.chat ?? {}) },
     marquee: Array.isArray(s.marquee) ? s.marquee : defaultSettings.marquee,
+    photos: Array.isArray(s.photos) ? s.photos : defaultSettings.photos,
     booking: withBookingDefaults(s.booking),
   };
 }
