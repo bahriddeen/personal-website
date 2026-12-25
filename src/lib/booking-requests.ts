@@ -113,9 +113,12 @@ export function notifyEmail(site: SiteSettings, r: BookingRequestRow): EmailMess
   const line = (label: string, value: string) =>
     `<p style="margin:0 0 10px;font-size:15px;line-height:1.5"><strong>${label}:</strong> ${value}</p>`;
   return {
+    // Gmail ignores reply_to on mail from an address you also send as, and hello@ is one: Reply
+    // would write to yourself instead of the visitor. So alerts come from booking@ on that domain.
+    from: process.env.NEWSLETTER_FROM?.replace(/^.*@([^\s>]+).*$/, 'Booking <booking@$1>'),
     to: cfg.notifyEmail,
+    reply_to: r.email,
     subject: `Call request from ${r.name}: ${formatSlot(r.startsAt, cfg.timeZone)}`,
-    headers: { 'Reply-To': r.email },
     html: `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#27272a">
 <div style="max-width:560px;margin:0 auto;padding:32px 20px"><div style="background:#ffffff;border-radius:20px;padding:28px">
 <h1 style="margin:0 0 16px;font-size:20px">New 1:1 call request</h1>

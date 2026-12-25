@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { availableSlots, defaultBooking } from '@/lib/booking';
 import { listRequests, setRequestStatus } from '@/lib/booking-requests';
 import { getDb } from '@/lib/db/client';
@@ -21,8 +21,20 @@ const request = (over: Partial<typeof bookingRequests.$inferInsert> = {}) => ({
   ...over,
 });
 
+const form = () => ({
+  name: 'Ann',
+  email: 'ann@example.com',
+  startsAt: availableSlots(defaultBooking, new Date())[0].toISOString(),
+  visitorTimeZone: 'UTC',
+  message: 'I would like to talk about a project.',
+});
+
 describe.skipIf(!up)('booking requests', () => {
   beforeEach(() => getDb().execute(sql`truncate booking_requests, rate_limits, settings restart identity`));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
 
   it('accepts only one of two overlapping calls, even at the same moment', async () => {
     for (let round = 0; round < 5; round++) {
@@ -48,18 +60,26 @@ describe.skipIf(!up)('booking requests', () => {
   });
 
   it('counts only complete forms against the limit', async () => {
-    const [slot] = availableSlots(defaultBooking, new Date());
-    const form = {
-      name: 'Ann',
-      email: 'ann@example.com',
-      startsAt: slot.toISOString(),
-      visitorTimeZone: 'UTC',
-      message: 'I would like to talk about a project.',
-    };
     for (let i = 0; i < 6; i++) {
-      expect((await callRoute(bookRoute, { body: { ...form, message: 'short' } })).status).toBe(400);
+      expect((await callRoute(bookRoute, { body: { ...form(), message: 'short' } })).status).toBe(400);
     }
-    expect((await callRoute(bookRoute, { body: form })).status).toBe(200);
+    expect((await callRoute(bookRoute, { body: form() })).status).toBe(200);
+  });
+
+  it('emails the owner so that Reply writes to the visitor', async () => {
+    const resend = vi.fn(async (_url: string, _init: { body: string }) => Response.json({}));
+    vi.stubGlobal('fetch', resend);
+    vi.stubEnv('RESEND_API_KEY', 're_test');
+    vi.stubEnv('NEWSLETTER_FROM', 'Owner <hello@example.com>');
+    await saveSettings({ ...defaultSettings, booking: { ...defaultBooking, notifyEmail: 'hello@example.com' } });
+
+    expect((await callRoute(bookRoute, { body: form() })).status).toBe(200);
+    expect(JSON.parse(resend.mock.calls[0][1].body)).toMatchObject({
+      to: 'hello@example.com',
+      reply_to: 'ann@example.com',
+      // Gmail ignores reply_to on mail from an address of your own, so not hello@.
+      from: 'Booking <booking@example.com>',
+    });
   });
 
   it('keeps the address requests are emailed to out of public settings', async () => {

@@ -96,6 +96,8 @@ Anyone ──► hello@bahriddin.com ──► Cloudflare Email Routing ──�
   up, signup confirmations, booking alerts and Gmail's hello@ cannot send either, so move to
   Resend Pro ($20/month, no daily limit) before that point.
 - Tested on launch day: signing up at `/newsletter` delivered the confirmation email.
+- Booking alerts come from `booking@bahriddin.com` (no mailbox needed). Gmail ignores the reply
+  address on mail from your own *Send mail as* addresses, so from hello@, *Reply* would write to you.
 
 ### Receiving: Cloudflare Email Routing
 

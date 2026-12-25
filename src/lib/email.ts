@@ -9,7 +9,10 @@ import { createHash } from 'node:crypto';
  */
 
 export type EmailMessage = {
+  /** NEWSLETTER_FROM unless set. Resend accepts any address on a verified domain. */
+  from?: string;
   to: string;
+  reply_to?: string;
   subject: string;
   html: string;
   text: string;
