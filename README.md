@@ -5,6 +5,7 @@ Built with Next.js 16 (Pages Router), React 19, Tailwind CSS 3 and Postgres; dep
 
 - [ANALYSIS.md](ANALYSIS.md) — how the design reference (otabek.io) is built
 - [PLAN.md](PLAN.md) — the plan this site was built from
+- [LAUNCH.md](LAUNCH.md) — how the live site is set up: hosting, domain, DNS, email, accounts
 - [VERIFICATION.md](VERIFICATION.md) — test results, Lighthouse scores, and every visible
   difference from the reference
 
@@ -186,9 +187,6 @@ tests/                unit tests
 
 ## Known gaps
 
-- GitHub sign-in has not been tested end to end (it needs your OAuth app). Test the first
-  login after deploying.
-- Lighthouse performance for the home page on mobile is 97 against the reference's 99.
-  This was accepted to keep the project card at the top of the page; VERIFICATION.md has the
-  cause and the two ways to close it later.
+- Lighthouse performance for the home page on mobile was 97 on localhost against the
+  reference's 99. On the live site it measures 99 (see LAUNCH.md), so the gap is closed.
 - No analytics. Vercel Web Analytics can be added later if you want it.
