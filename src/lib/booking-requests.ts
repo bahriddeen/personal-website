@@ -131,11 +131,12 @@ ${line('Length', `${r.durationMinutes} min`)}
 
 /* ------------------------------------------------------------------ admin */
 
+/** Unanswered requests first, then the newest, so none is cut off by the limit unseen. */
 export async function listRequests(limit = 200): Promise<BookingRequestRow[]> {
   const rows = await getDb()
     .select()
     .from(bookingRequests)
-    .orderBy(desc(bookingRequests.createdAt))
+    .orderBy(desc(eq(bookingRequests.status, 'new')), desc(bookingRequests.createdAt))
     .limit(limit);
   return rows.map(toRow);
 }

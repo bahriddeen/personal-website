@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { availableSlots, defaultBooking } from '@/lib/booking';
-import { setRequestStatus } from '@/lib/booking-requests';
+import { listRequests, setRequestStatus } from '@/lib/booking-requests';
 import { getDb } from '@/lib/db/client';
 import { getPublicSettings, getSettings, saveSettings } from '@/lib/db/queries';
 import { bookingRequests } from '@/lib/db/schema';
@@ -36,6 +36,15 @@ describe.skipIf(!up)('booking requests', () => {
       expect(accepted).toHaveLength(1);
       await getDb().delete(bookingRequests);
     }
+  });
+
+  it('lists unanswered requests first, so none is hidden behind newer answered ones', async () => {
+    await getDb().insert(bookingRequests).values([
+      request({ name: 'Waiting', createdAt: new Date('2020-01-01') }),
+      request({ name: 'Declined', status: 'declined', createdAt: new Date('2021-01-01') }),
+      request({ name: 'Newer', createdAt: new Date('2022-01-01') }),
+    ]);
+    expect((await listRequests(2)).map((r) => r.name)).toEqual(['Newer', 'Waiting']);
   });
 
   it('counts only complete forms against the limit', async () => {
