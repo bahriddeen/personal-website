@@ -143,7 +143,7 @@ Everything is done at `/admin` after signing in with GitHub.
   not email the visitor; *Create invite* opens a ready invite for them in Google Calendar.
   Declining a call that is still ahead sends them a short email. *Delete* sends nothing.
 - **Settings** — site title, your name, header line, photo, bio line, the scrolling strip on
-  the home page, the photo strip above the projects, social links, and the default description,
+  the home page, the photo strip below the projects, social links, and the default description,
   share image and X handle.
 
 Changes appear on the site immediately; there is nothing to redeploy.
