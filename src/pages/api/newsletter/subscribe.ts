@@ -28,9 +28,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
   if (!sameOrigin(req)) return res.status(403).json({ error: 'Cross-site request refused.' });
 
+  const parsed = bodySchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Enter a valid email address.' });
+  // Pretend success so bots learn nothing.
+  if (parsed.data.company) return res.status(200).json(DONE);
+
   try {
     // Signup sends an email to whatever address is typed in, so it is the one public endpoint
-    // that could be turned into a spam relay: cap it per caller, per address and overall.
+    // that could be turned into a spam relay: cap it per caller, per address and overall. Only
+    // complete signups count, so a visitor's typos do not lock them out.
     if (!(await limitByIp(req, res, { bucket: 'subscribe', max: 5, windowMs: 10 * 60_000 })))
       return;
     const overall = await consume(
@@ -47,11 +53,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       .status(500)
       .json({ error: 'Could not subscribe you right now. Please try again later.' });
   }
-
-  const parsed = bodySchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: 'Enter a valid email address.' });
-  // Pretend success so bots learn nothing.
-  if (parsed.data.company) return res.status(200).json(DONE);
 
   try {
     // At most three emails a day to any one address, whoever asks. Answered like a success so

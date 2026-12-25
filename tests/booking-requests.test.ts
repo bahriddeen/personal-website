@@ -1,12 +1,14 @@
 import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { defaultBooking } from '@/lib/booking';
+import { availableSlots, defaultBooking } from '@/lib/booking';
 import { setRequestStatus } from '@/lib/booking-requests';
 import { getDb } from '@/lib/db/client';
 import { getPublicSettings, getSettings, saveSettings } from '@/lib/db/queries';
 import { bookingRequests } from '@/lib/db/schema';
 import { defaultSettings } from '@/lib/site';
+import bookRoute from '@/pages/api/book';
 import { freshDatabase } from './db';
+import { callRoute } from './http';
 
 const up = await freshDatabase('booking_requests');
 
@@ -34,6 +36,21 @@ describe.skipIf(!up)('booking requests', () => {
       expect(accepted).toHaveLength(1);
       await getDb().delete(bookingRequests);
     }
+  });
+
+  it('counts only complete forms against the limit', async () => {
+    const [slot] = availableSlots(defaultBooking, new Date());
+    const form = {
+      name: 'Ann',
+      email: 'ann@example.com',
+      startsAt: slot.toISOString(),
+      visitorTimeZone: 'UTC',
+      message: 'I would like to talk about a project.',
+    };
+    for (let i = 0; i < 6; i++) {
+      expect((await callRoute(bookRoute, { body: { ...form, message: 'short' } })).status).toBe(400);
+    }
+    expect((await callRoute(bookRoute, { body: form })).status).toBe(200);
   });
 
   it('keeps the address requests are emailed to out of public settings', async () => {

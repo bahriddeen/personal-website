@@ -49,6 +49,12 @@ describe.skipIf(!up)('newsletter signup', () => {
     expect(await countQueuedConfirmations()).toBe(0);
   });
 
+  it('counts only real signups against the limit, not mistyped addresses', async () => {
+    for (let i = 0; i < 6; i++) expect((await signUp('not an email')).status).toBe(400);
+    for (let i = 0; i < 5; i++) expect((await signUp(`v${i}@example.com`)).status).toBe(200);
+    expect((await signUp('v6@example.com')).status).toBe(429);
+  });
+
   it('sends waiting confirmations once each, however often sending stops', async () => {
     await getDb().execute(sql`
       insert into subscribers (email, token) select 'p' || i || '@example.com', 't' || i from generate_series(1, 5) i`);
