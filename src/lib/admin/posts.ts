@@ -13,11 +13,11 @@ export function toPostInput(data: z.infer<typeof postSchema>): PostInput {
 /**
  * Pages to regenerate after a post changed, given how it was before and is now. Only addresses
  * where it is or was public: building the page of a scheduled post would cache a 404, which its
- * first readers would still get after the publish time.
+ * first readers would still get after the publish time. The home page lists the newest posts.
  */
 export function pagesToRefresh(
   ...versions: Array<Pick<Post, 'slug' | 'guideCategory' | 'status' | 'publishedAt'>>
 ): string[] {
   const live = versions.filter((p) => displayStatus(p) === 'published');
-  return [...new Set(live.flatMap((p) => [`/${sectionOf(p)}`, postPath(p)]))];
+  return [...new Set(live.flatMap((p) => ['/', `/${sectionOf(p)}`, postPath(p)]))];
 }

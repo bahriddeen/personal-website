@@ -7,9 +7,9 @@ export default withAdmin({
   PUT: async (req, res) => {
     const data = parseBody(settingsSchema, req, res);
     if (!data) return;
-    // Booking has its own screen; keep whatever it last saved.
-    const { booking } = await getSettings();
-    const settings = { ...data, booking, twitterHandle: data.twitterHandle.replace(/^@/, '') };
+    // Booking and Home have their own screens; keep whatever they last saved.
+    const { booking, home } = await getSettings();
+    const settings = { ...data, booking, home, twitterHandle: data.twitterHandle.replace(/^@/, '') };
     await saveSettings(settings);
     // Settings appear in the shell of every page, so everything is regenerated.
     const posts = await listPublicPosts('all');

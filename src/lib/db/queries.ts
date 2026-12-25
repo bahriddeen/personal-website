@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gt, ilike, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { clampPage, containsPattern, type ListPage, type ListQuery } from '@/lib/admin/paging';
 import { postPath } from '@/lib/guides';
+import { defaultHome, type HomeContent } from '@/lib/home';
 import { withDefaults, type SiteSettings } from '@/lib/site';
 import { getDb } from './client';
 import { pages, posts, projects, redirects, settings, talks, type GUIDE_CATEGORIES, type PROJECT_KINDS, type PROJECT_STAGES } from './schema';
@@ -427,10 +428,17 @@ export async function getSettings(): Promise<SiteSettings> {
   return withDefaults(row?.data);
 }
 
-/** For public pages, whose props anyone can read: leaves out where booking requests are emailed. */
+/**
+ * For public pages, whose props anyone can read: leaves out where booking requests are emailed,
+ * and the texts that only the home page shows (it gets them from getHome).
+ */
 export async function getPublicSettings(): Promise<SiteSettings> {
   const site = await getSettings();
-  return { ...site, booking: { ...site.booking, notifyEmail: '' } };
+  return { ...site, booking: { ...site.booking, notifyEmail: '' }, home: defaultHome };
+}
+
+export async function getHome(): Promise<HomeContent> {
+  return (await getSettings()).home;
 }
 
 export async function saveSettings(data: SiteSettings): Promise<void> {

@@ -123,7 +123,10 @@ Everything is done at `/admin` after signing in with GitHub.
   with it. Before you remove a key, move its guides to another category.
 - **Talks** — title, event, date, video link, type and optional thumbnail. YouTube links play
   on the page and get their thumbnail automatically; other links open in a new tab.
-- **About** — the About page in Markdown.
+- **Home** — the two parts below the photo strip on the home page: who you are (heading, texts,
+  portrait, up to four numbers) and where you have worked (dates, role, what you did). Each part
+  is hidden until you fill it in. The latest blog posts follow on their own.
+- **About** — the About page in Markdown. Once it has a text, the home page links to it.
 - **Projects** — the cards on the home page: name, link, one-sentence description, type,
   stage, your role, year and an image.
 - **Newsletter** — subscribers (search, filter, CSV export), *Emails* written just for

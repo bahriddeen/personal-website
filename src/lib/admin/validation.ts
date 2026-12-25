@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { UPLOAD_MARKER } from '@/lib/admin/markdown-edit';
 import { GUIDE_CATEGORIES, POST_STATUSES, PROJECT_KINDS, PROJECT_STAGES, TALK_TYPES } from '@/lib/db/schema';
 import { isValidSlug } from '@/lib/format';
+import { MAX_FACTS, MAX_JOBS } from '@/lib/home';
 import { MAX_PHOTOS } from '@/lib/site';
 import { DURATIONS, MESSAGE_MAX, MESSAGE_MIN, SLOT_CHOICES, isTimeZone } from '@/lib/booking';
 
@@ -145,6 +146,42 @@ export const settingsSchema = z.object({
   }),
   marquee: z.array(z.string().trim().min(1).max(40)).max(20),
   photos: z.array(z.object({ url: imageRef, alt: z.string().trim().max(200) })).max(MAX_PHOTOS),
+});
+
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'must be a month like 2025-12');
+
+const job = z
+  .object({
+    company: z.string().trim().min(1, 'is required').max(80),
+    url: z.union([httpUrl, z.literal('')]),
+    role: z.string().trim().max(80),
+    start: month,
+    end: z.union([month, z.literal('')]),
+    place: z.string().trim().max(60),
+    text: z.string().trim().max(1000),
+    points: z
+      .array(z.string().trim().max(300, 'can have at most 300 characters in a line'))
+      .transform((points) => points.filter(Boolean))
+      .refine((points) => points.length <= 12, 'can have at most 12 lines'),
+  })
+  .refine((j) => !j.end || j.end >= j.start, { message: 'is before the start', path: ['end'] });
+
+export const homeSchema = z.object({
+  heading: z.string().trim().max(80),
+  text: z.string().trim().max(400),
+  lead: z.string().trim().max(600),
+  body: z.string().trim().max(3000),
+  photoUrl: z.union([imageRef, z.literal('')]),
+  facts: z
+    .array(z.object({ value: z.string().trim().max(12), label: z.string().trim().max(60) }))
+    .max(MAX_FACTS)
+    .transform((facts) => facts.filter((f) => f.value || f.label)),
+  jobs: z
+    .array(job)
+    .max(MAX_JOBS)
+    .transform((jobs) =>
+      jobs.sort((a, b) => (b.end || '9999').localeCompare(a.end || '9999') || b.start.localeCompare(a.start)),
+    ),
 });
 
 export const bookingSettingsSchema = z.object({

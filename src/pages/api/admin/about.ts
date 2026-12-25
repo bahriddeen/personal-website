@@ -7,7 +7,7 @@ export default withAdmin({
     const data = parseBody(aboutSchema, req, res);
     if (!data) return;
     await savePage('about', data.contentMd);
-    await revalidate(res, ['/about']);
+    await revalidate(res, ['/', '/about']);
     return res.status(200).json({ ok: true });
   },
 });

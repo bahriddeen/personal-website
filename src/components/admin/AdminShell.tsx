@@ -11,6 +11,7 @@ const NAV = [
   { href: '/admin/talks', label: 'Talks', match: (p: string) => p.startsWith('/admin/talks') },
   { href: '/admin/newsletter', label: 'Newsletter', match: (p: string) => p.startsWith('/admin/newsletter') },
   { href: '/admin/booking', label: 'Booking', match: (p: string) => p.startsWith('/admin/booking') },
+  { href: '/admin/home', label: 'Home', match: (p: string) => p.startsWith('/admin/home') },
   { href: '/admin/about', label: 'About', match: (p: string) => p.startsWith('/admin/about') },
   { href: '/admin/settings', label: 'Settings', match: (p: string) => p.startsWith('/admin/settings') },
 ];

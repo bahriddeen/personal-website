@@ -6,6 +6,7 @@ import type { PageContent, Post, PostSummary, Project, Section, Talk } from '@/l
 import { KIND_LABELS, STAGE_LABELS } from '@/lib/projects';
 import { changedAt, escapeXml, isoDay } from '@/lib/format';
 import { CATEGORY_LABELS, GUIDES_PROMISE, postPath, sectionOf } from '@/lib/guides';
+import { jobDates, type HomeContent, type Job } from '@/lib/home';
 import { SITE_URL, type SiteSettings } from '@/lib/site';
 
 const url = (path: string) => SITE_URL + path;
@@ -62,6 +63,19 @@ function projectLine(p: Project): string {
   return `- ${name}${p.tagline ? `: ${p.tagline}` : ''} (${facts})`;
 }
 
+function jobLines(job: Job): string[] {
+  const name = job.url ? `[${job.company}](${job.url})` : job.company;
+  const when = [jobDates(job), job.place].filter(Boolean).join(', ');
+  const line = `- ${[name, job.role].filter(Boolean).join(', ')} (${when})${job.text ? `: ${job.text.replace(/\s+/g, ' ')}` : ''}`;
+  return [line, ...job.points.map((point) => `  - ${point}`)];
+}
+
+function introLines({ heading, text, lead, body, facts }: HomeContent): string[] {
+  if (!heading) return [];
+  const numbers = facts.map((f) => `- ${f.value} ${f.label}`).join('\n');
+  return [`## ${heading.replace(/\s+/g, ' ')}`, text, lead, body, numbers].filter(Boolean).flatMap((part) => [part, '']);
+}
+
 export function mdIndex(
   site: SiteSettings,
   posts: PostSummary[],
@@ -91,6 +105,8 @@ export function mdIndex(
       '- [Free Guides](/guides.md): Step-by-step guides.',
       '- [Talks](/talks.md): Talks, podcasts, and videos.',
       '',
+      ...introLines(site.home),
+      ...(site.home.jobs.length ? ['## Work', '', ...site.home.jobs.flatMap(jobLines), ''] : []),
       ...(projects.length ? ['## Projects', '', ...projects.map(projectLine), ''] : []),
       '## Recent Posts',
       '',

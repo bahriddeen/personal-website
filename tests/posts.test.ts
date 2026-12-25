@@ -30,13 +30,14 @@ describe('pages to refresh after a post changed', () => {
   });
 
   it('covers a public post, its old address, and one that stopped being public', () => {
-    expect(pagesToRefresh(live)).toEqual(['/blogs', '/blogs/live']);
-    expect(pagesToRefresh(live, { ...live, slug: 'renamed' })).toEqual(['/blogs', '/blogs/live', '/blogs/renamed']);
-    expect(pagesToRefresh(live, draft)).toEqual(['/blogs', '/blogs/live']);
+    expect(pagesToRefresh(live)).toEqual(['/', '/blogs', '/blogs/live']);
+    expect(pagesToRefresh(live, { ...live, slug: 'renamed' })).toEqual(['/', '/blogs', '/blogs/live', '/blogs/renamed']);
+    expect(pagesToRefresh(live, draft)).toEqual(['/', '/blogs', '/blogs/live']);
   });
 
   it('covers both sections when a post becomes a guide', () => {
     expect(pagesToRefresh(live, { ...live, guideCategory: 'setup' })).toEqual([
+      '/',
       '/blogs',
       '/blogs/live',
       '/guides',

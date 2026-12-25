@@ -1,6 +1,7 @@
 /** Site-wide settings. Stored as one JSON row in the database and editable in Admin → Settings. */
 
 import { defaultBooking, withBookingDefaults, type BookingSettings } from '@/lib/booking';
+import { defaultHome, type HomeContent } from '@/lib/home';
 
 export type SocialKind =
   'github' | 'linkedin' | 'telegram' | 'instagram' | 'x' | 'youtube' | 'coffee' | 'email' | 'website';
@@ -50,6 +51,8 @@ export type SiteSettings = {
   photos: SitePhoto[];
   /** The /book request form. Edited in Admin → Booking. */
   booking: BookingSettings;
+  /** The introduction and the work history on the home page. Edited in Admin → Home. */
+  home: HomeContent;
 };
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(
@@ -77,6 +80,7 @@ export const defaultSettings: SiteSettings = {
   marquee: ['PLACEHOLDER', 'TypeScript', 'React', 'Next.js', 'Node.js', 'PostgreSQL', 'Swift'],
   photos: [],
   booking: defaultBooking,
+  home: defaultHome,
 };
 
 /** Fill in anything missing from stored settings so pages never see undefined fields. */
@@ -91,6 +95,7 @@ export function withDefaults(stored: Partial<SiteSettings> | null | undefined): 
     marquee: Array.isArray(s.marquee) ? s.marquee : defaultSettings.marquee,
     photos: Array.isArray(s.photos) ? s.photos : defaultSettings.photos,
     booking: withBookingDefaults(s.booking),
+    home: { ...defaultHome, ...s.home },
   };
 }
 

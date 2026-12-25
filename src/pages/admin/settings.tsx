@@ -279,10 +279,12 @@ export default function AdminSettingsPage({ settings }: Props) {
         </section>
 
         <section className={card} aria-labelledby="settings-projects">
-          <h2 id="settings-projects" className="mb-1 text-lg font-semibold">Projects</h2>
+          <h2 id="settings-projects" className="mb-1 text-lg font-semibold">Home page</h2>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            The products and startups on the home page are managed in{' '}
-            <Link href="/admin/projects" className="font-medium text-zinc-900 underline underline-offset-2 dark:text-zinc-100">Projects</Link>.
+            The products and startups are managed in{' '}
+            <Link href="/admin/projects" className="font-medium text-zinc-900 underline underline-offset-2 dark:text-zinc-100">Projects</Link>,
+            the introduction and your work history in{' '}
+            <Link href="/admin/home" className="font-medium text-zinc-900 underline underline-offset-2 dark:text-zinc-100">Home</Link>.
           </p>
         </section>
 
