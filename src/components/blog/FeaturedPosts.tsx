@@ -1,7 +1,6 @@
 import { ArrowRight } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useState, type CSSProperties } from 'react';
-import { useInView } from 'react-intersection-observer';
 import { FillImage } from '@/components/ui/FillImage';
 import { cn } from '@/lib/cn';
 import type { PostSummary } from '@/lib/db/queries';
@@ -22,13 +21,11 @@ function PostCard({
   post,
   index,
   active,
-  inView,
   onActivate,
 }: {
   post: PostSummary;
   index: number;
   active: boolean;
-  inView: boolean;
   onActivate: () => void;
 }) {
   const date = post.publishedAt ? formatDate(post.publishedAt) : '';
@@ -41,10 +38,9 @@ function PostCard({
       onFocus={onActivate}
       aria-label={post.title}
       className={cn(
-        // Phones: the entrance is pure CSS so the cards are never hidden waiting for hydration.
-        'group/card reveal max-sm:animate-revealSm sm:scaleFade rounded-3xl transition-all duration-300 ease-bounce active:opacity-80 sm:block sm:-mr-10 sm:hover:mr-0 sm:focus-visible:mr-0 sm:active:opacity-100',
+        // The entrance is pure CSS so the cards are never hidden waiting for hydration.
+        'group/card reveal max-sm:animate-revealSm sm:scaleFade sm:animate-scaleFadeBlog rounded-3xl transition-all duration-300 ease-bounce active:opacity-80 sm:block sm:-mr-10 sm:hover:mr-0 sm:focus-visible:mr-0 sm:active:opacity-100',
         lead ? 'block' : 'flex items-center gap-4',
-        inView && 'sm:animate-scaleFadeBlog',
       )}
       style={{ animationDelay: `${(index * 0.08).toFixed(2)}s` }}
     >
@@ -115,24 +111,19 @@ function PostCard({
 /** The newest posts as a fan of tilted cover cards, with a detail panel for the active one. */
 export function FeaturedPosts({ posts }: { posts: PostSummary[] }) {
   const [active, setActive] = useState(0);
-  const { ref, inView } = useInView({ threshold: 0.1, triggerOnce: true });
   const current = posts[Math.min(active, posts.length - 1)];
   const label = 'mb-2 font-bold dark:text-zinc-300';
   const value = 'text-sm text-zinc-600 dark:text-zinc-400';
 
   return (
     <>
-      <div
-        ref={ref}
-        className="mx-auto flex w-full flex-col gap-5 sm:max-w-min sm:flex-row sm:gap-0 sm:pr-10 [&>a:first-child]:mb-5 sm:[&>a:first-child]:mb-0"
-      >
+      <div className="mx-auto flex w-full flex-col gap-5 sm:max-w-min sm:flex-row sm:gap-0 sm:pr-10 [&>a:first-child]:mb-5 sm:[&>a:first-child]:mb-0">
         {posts.map((post, i) => (
           <PostCard
             key={post.id}
             post={post}
             index={i}
             active={i === active}
-            inView={inView}
             onActivate={() => setActive(i)}
           />
         ))}

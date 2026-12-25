@@ -61,12 +61,13 @@ const config: Config = {
         },
       },
       animation: {
-        fadeSm: 'fade .4s forwards',
-        fade: 'fade .8s forwards',
-        fadeMd: 'fade 1.2s forwards',
+        // Text waits behind these on every visit, so they stay short.
+        fadeSm: 'fade .2s forwards',
+        fade: 'fade .25s forwards',
+        fadeMd: 'fade .3s forwards',
         fadeLg: 'fade 1.6s forwards',
-        revealSm: 'reveal .8s cubic-bezier(.5,-.2,.1,1.2) forwards',
-        scaleFadeBlog: 'scaleFade .8s cubic-bezier(.2,0,0,1.2) forwards',
+        revealSm: 'reveal .5s cubic-bezier(.5,-.2,.1,1.2) forwards',
+        scaleFadeBlog: 'scaleFade .5s cubic-bezier(.2,0,0,1.2) forwards',
         modalReveal: 'modalReveal .6s cubic-bezier(0,1,0,1.1) forwards',
         marquee: 'marquee var(--marquee-duration, 30s) linear infinite',
         blurReveal: 'blurReveal .7s cubic-bezier(.2,.6,.2,1) forwards',
