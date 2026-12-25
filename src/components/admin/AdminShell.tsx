@@ -2,7 +2,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { signOut } from 'next-auth/react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 const NAV = [
@@ -15,6 +15,27 @@ const NAV = [
   { href: '/admin/settings', label: 'Settings', match: (p: string) => p.startsWith('/admin/settings') },
 ];
 
+/** The admin page being opened, from the click until it is ready; null the rest of the time. */
+function useOpening(): string | null {
+  const { events } = useRouter();
+  const [opening, setOpening] = useState<string | null>(null);
+  useEffect(() => {
+    const start = (url: string, { shallow }: { shallow: boolean }) => {
+      if (!shallow) setOpening(url.split(/[?#]/)[0]);
+    };
+    const stop = () => setOpening(null);
+    events.on('routeChangeStart', start);
+    events.on('routeChangeComplete', stop);
+    events.on('routeChangeError', stop);
+    return () => {
+      events.off('routeChangeStart', start);
+      events.off('routeChangeComplete', stop);
+      events.off('routeChangeError', stop);
+    };
+  }, [events]);
+  return opening;
+}
+
 export function AdminShell({
   title,
   wide = false,
@@ -25,6 +46,8 @@ export function AdminShell({
   children: ReactNode;
 }) {
   const { pathname } = useRouter();
+  // Every page waits for the server, so show at once that a click was heard.
+  const opening = useOpening();
   return (
     <>
       <Head>
@@ -39,7 +62,7 @@ export function AdminShell({
             <span className="font-semibold">Admin</span>
             <nav aria-label="Admin" className="flex flex-wrap gap-1">
               {NAV.map((item) => {
-                const active = item.match(pathname);
+                const active = item.match(opening ?? pathname);
                 return (
                   <Link
                     key={item.href}
@@ -76,7 +99,16 @@ export function AdminShell({
             </div>
           </div>
         </header>
-        <main className={cn('mx-auto px-4 py-8', wide ? 'max-w-7xl' : 'max-w-3xl')}>{children}</main>
+        <main
+          aria-busy={opening !== null}
+          className={cn(
+            'mx-auto px-4 py-8 transition-opacity',
+            wide ? 'max-w-7xl' : 'max-w-3xl',
+            opening && 'opacity-50',
+          )}
+        >
+          {children}
+        </main>
       </div>
     </>
   );
