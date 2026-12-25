@@ -6,6 +6,7 @@ Built with Next.js 16 (Pages Router), React 19, Tailwind CSS 3 and Postgres; dep
 - [ANALYSIS.md](ANALYSIS.md) — how the design reference (otabek.io) is built
 - [PLAN.md](PLAN.md) — the plan this site was built from
 - [LAUNCH.md](LAUNCH.md) — how the live site is set up: hosting, domain, DNS, email, accounts
+- [MOVING.md](MOVING.md) — how to move it later: closer to Tashkent for free, or to your own server
 - [VERIFICATION.md](VERIFICATION.md) — test results, Lighthouse scores, and every visible
   difference from the reference
 

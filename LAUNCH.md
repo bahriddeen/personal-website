@@ -23,7 +23,8 @@ passwords are written here: they live only in the services themselves.
 
 - Project `personal-website` in the *Neco* team. Every push to `main` builds and deploys;
   `npm run build:vercel` applies database migrations first, then builds.
-- Server code runs in Vercel's Washington DC region (`iad1`).
+- Server code runs in Vercel's Washington DC region (`iad1`). To move it later, see
+  [MOVING.md](MOVING.md).
 - **Domains:** `bahriddin.com` serves the site; `www.bahriddin.com` redirects to it permanently
   (308). The old address `bahriddin-m.vercel.app` still works too.
 - **Environment variables** (Settings → Environment Variables, Production):
