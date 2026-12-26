@@ -156,13 +156,15 @@ export function CoverflowCarousel({
 
       return {
         transform:
-          `translateX(calc(-50% + var(--cf-card) * ${r(offset * (1 + gap))})) ` +
+          // Not the CSS `perspective` property: Safari 27 ignores it when drawing.
+          `translateX(-50%) perspective(calc(var(--cf-card) * ${perspective})) ` +
+          `translateX(calc(var(--cf-card) * ${r(offset * (1 + gap))})) ` +
           `translateZ(calc(var(--cf-card) * ${r(-depth * ramp)})) rotateY(${r(-tilt)}deg)`,
         opacity: String(r(Math.max(0, 1 - fade * distance) * edge)),
         zIndex: String(100 - Math.round(distance)),
       };
     },
-    [count, depth, fade, falloff, gap, loop, rotate],
+    [count, depth, fade, falloff, gap, loop, perspective, rotate],
   );
 
   // Paint straight to the DOM. Sixty state updates a second would re-render
@@ -430,7 +432,6 @@ export function CoverflowCarousel({
             count > 1 && 'cursor-grab active:cursor-grabbing',
           )}
           style={{
-            perspective: `calc(var(--cf-card) * ${perspective})`,
             // Horizontal drag is ours; the page keeps vertical scrolling.
             touchAction: 'pan-y',
           }}
