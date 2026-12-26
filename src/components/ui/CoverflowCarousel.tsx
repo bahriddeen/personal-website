@@ -426,9 +426,12 @@ export function CoverflowCarousel({
               nudge(1);
             }
           }}
-          // Padding keeps the drop shadows clear of the overflow clip.
+          // Room for the whole drop shadow inside the clip; the negative margin gives the space back,
+          // so it fades out behind the caption. (Safari ignores `overflow-x: clip` here and cuts it.)
           className={cn(
-            'overflow-hidden rounded-xl pb-8 pt-10 outline-none ring-zinc-400 ring-offset-2 ring-offset-white focus-visible:ring-2 dark:ring-zinc-500 dark:ring-offset-zinc-900',
+            'relative -mb-10 overflow-hidden pb-[72px] pt-10 focus-visible:outline-none',
+            // The site's focus ring, but stopping above the caption.
+            'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-10 after:top-0 after:rounded-xl after:ring-inset after:ring-[#61829a] focus-visible:after:ring-2 dark:after:ring-[#87c7e0]',
             count > 1 && 'cursor-grab active:cursor-grabbing',
           )}
           style={{
@@ -543,7 +546,7 @@ export function CoverflowCarousel({
 
       {showControls && (
         // Below the stage rather than over it, so nothing covers a card.
-        <div className="mt-6 flex items-center justify-center gap-2">
+        <div className="relative mt-6 flex items-center justify-center gap-2">
           {showNavigation && (
             <button
               type="button"
